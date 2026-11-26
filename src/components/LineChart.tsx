@@ -8,7 +8,7 @@ export type LSeries = { key: string; name: string; color: string; y: (number | n
 export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toFixed(2), zeroLine = false, fill = false, capTop, capBottom }: {
   x: string[]; series: LSeries[]; height?: number; fmtY?: (v: number) => string; zeroLine?: boolean; fill?: boolean; capTop?: number; capBottom?: number;
 }) {
-  const L = 52, R = 10, T = 10, B = 24;
+  const R = 10, T = 10, B = 24;
   const ref = useRef<SVGSVGElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [W, setW] = useState(900); // 依實際寬度繪製，避免窄螢幕上文字被整張縮小
@@ -26,6 +26,9 @@ export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toF
   let lo = Math.min(...vals), hiV = Math.max(...vals);
   if (zeroLine) { lo = Math.min(lo, 0); hiV = Math.max(hiV, 0); }
   const pad = (hiV - lo || 1) * 0.06; lo = capBottom != null ? capBottom : lo - pad; hiV = capTop != null ? capTop : hiV + pad;
+  const yt = Array.from({ length: 5 }, (_, k) => lo + ((hiV - lo) * k) / 4);
+  const ylabels = yt.map((v) => fmtY(v));
+  const L = Math.max(46, Math.max(...ylabels.map((t) => t.length)) * 6.8 + 12); // 左側留白依 Y 軸標籤長度調整，避免被截掉
   const sx = (i: number) => L + (i / (n - 1)) * (W - L - R);
   const sy = (v: number) => T + (1 - (v - lo) / (hiV - lo)) * (height - T - B);
   const path = (y: (number | null)[]) => {
@@ -33,7 +36,6 @@ export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toF
     y.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${sx(i).toFixed(1)},${sy(v).toFixed(1)}`; pen = true; });
     return d;
   };
-  const yt = Array.from({ length: 5 }, (_, k) => lo + ((hiV - lo) * k) / 4);
   const nx = W < 520 ? 3 : 5;
   const xt = Array.from({ length: nx }, (_, k) => Math.round(((n - 1) * k) / (nx - 1)));
   const onMove = (e: React.MouseEvent | React.TouchEvent) => {
@@ -49,7 +51,7 @@ export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toF
         {yt.map((v, k) => (
           <g key={k}>
             <line x1={L} x2={W - R} y1={sy(v)} y2={sy(v)} stroke="#1d2026" strokeWidth="1" />
-            <text x={L - 6} y={sy(v) + 3.5} textAnchor="end" fontSize="11" fill="#6e747e" fontFamily="var(--font-mono)">{fmtY(v)}</text>
+            <text x={L - 6} y={sy(v) + 3.5} textAnchor="end" fontSize="11" fill="#6e747e" fontFamily="var(--font-mono)">{ylabels[k]}</text>
           </g>
         ))}
         {zeroLine && <line x1={L} x2={W - R} y1={sy(0)} y2={sy(0)} stroke="#2a2e35" strokeDasharray="3 3" />}

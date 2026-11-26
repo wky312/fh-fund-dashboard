@@ -1,8 +1,9 @@
 import type { NavSeries } from "./types";
 
 /** 定期定額回測：以「還原指數」當價格（配息等於以除息日淨值自動再投入）。純函式、可離線測試。 */
-export type DcaParams = { amount: number; day: number; start: string; end: string; feePct: number };
-export type DcaRow = { date: string; price: number; units: number; cumInvested: number; value: number };
+/** amount＝每次扣款金額；days＝每月扣款日（1–28，可多日，同月多日各扣一次） */
+export type DcaParams = { amount: number; days: number[]; start: string; end: string; feePct: number };
+export type DcaRow = { date: string; price: number; amount: number; units: number; cumInvested: number; value: number };
 export type DcaResult = {
   n: number; first: string; last: string;
   invested: number; value: number; profit: number; ret: number; irr: number | null;
@@ -43,18 +44,21 @@ export function xirr(cfs: { date: string; v: number }[]): number | null {
   return (lo + hi) / 2;
 }
 
-/** 扣款日清單：自 start 起每月 day 號（最多 28），遇非交易日順延至下一個淨值日；超過 end 即停 */
+/** 扣款日清單：自 start 起每月於 days 各扣一次，遇非交易日順延至下一個淨值日；超過 end 即停。
+ *  回傳每次扣款對應的淨值索引（不去重：同月兩個扣款日順延到同一天時各扣一次）。 */
 export function debitIndexes(d: string[], p: DcaParams): number[] {
-  const day = Math.min(Math.max(1, Math.round(p.day)), 28);
+  const days = [...new Set(p.days.map((x) => Math.min(Math.max(1, Math.round(x)), 28)))].sort((a, b) => a - b);
   const out: number[] = [];
+  if (!days.length) return out;
   let [y, m] = [Number(p.start.slice(0, 4)), Number(p.start.slice(5, 7))];
   for (let guard = 0; guard < 1200; guard++) {
-    const date = `${y}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-    if (date > p.end) break;
-    if (date >= p.start) {
+    for (const day of days) {
+      const date = `${y}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      if (date > p.end) return out;
+      if (date < p.start) continue;
       const idx = firstOnOrAfter(d, date);
-      if (idx < 0 || d[idx] > p.end) break;
-      if (!out.length || out[out.length - 1] !== idx) out.push(idx);
+      if (idx < 0 || d[idx] > p.end) return out;
+      out.push(idx);
     }
     m++; if (m > 12) { m = 1; y++; }
   }
@@ -73,10 +77,13 @@ export function simulate(nav: Pick<NavSeries, "d" | "i">, p: DcaParams): DcaResu
   const x: string[] = [], investedLine: number[] = [], dcaLine: number[] = [], rows: DcaRow[] = [];
   const cfs: { date: string; v: number }[] = [];
   for (let k = dIdx[0]; k <= endIdx; k++) {
-    if (next < dIdx.length && dIdx[next] === k) {
-      units += (p.amount * keep) / i[k]; invested += p.amount; next++;
-      cfs.push({ date: d[k], v: -p.amount });
-      rows.push({ date: d[k], price: i[k], units, cumInvested: invested, value: units * i[k] });
+    let cnt = 0;
+    while (next < dIdx.length && dIdx[next] === k) { cnt++; next++; }
+    if (cnt) {
+      const amt = cnt * p.amount;
+      units += (amt * keep) / i[k]; invested += amt;
+      cfs.push({ date: d[k], v: -amt });
+      rows.push({ date: d[k], price: i[k], amount: amt, units, cumInvested: invested, value: units * i[k] });
     }
     x.push(d[k]); investedLine.push(invested); dcaLine.push(units * i[k]);
   }
