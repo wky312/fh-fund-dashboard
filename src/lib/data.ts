@@ -15,6 +15,7 @@ export function loadAll() {
       const meta = f.universe.funds[id]; const m = f.metrics[id];
       if (!meta || !m) continue;
       rows.push({ id, name: meta.name, short: meta.short, code: meta.code, rr: meta.rr, ccy: meta.ccy,
+        kind: meta.kind, isEtf: meta.url_kind === "etf",
         section: g.section, group: g.label, groupIdx: gi, m, scale: scale[id] ?? null });
     }
   });

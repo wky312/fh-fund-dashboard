@@ -30,6 +30,16 @@ GROUPS = [
     ("貨幣市場", "貨幣市場", ["02","05"]),
     ("主動式ETF", "主動式ETF", ["ETF23","ETF24","ETF25","ETF26","ETF27"]),
 ]
+# 基金類型（試算頁依此限制可選基金）：stock 股票型 / balanced 平衡型 / bond 債券型 / combo 組合型 / money 貨幣型
+# 判斷依據為基金性質（非復華分組）：指數基金依追蹤標的分股/債；證券化基金屬金融資產證券化（固定收益）→ bond
+KIND = {
+    **{k: "stock" for k in ["01","06","08","15","03","117","122","24","29","57","18","34","82","23","46","77","47","27",
+                            "101","110","126","131","128","ETF23","ETF24","ETF26","ETF27"]},
+    **{k: "balanced" for k in ["04","07","11","13","12","16","53"]},
+    **{k: "combo" for k in ["79","28","26","14","22","49","17"]},
+    **{k: "bond" for k in ["10","25","119","120","32","20","104","107","115","112","ETF25"]},
+    **{k: "money" for k in ["02","05"]},
+}
 ETF_CODE = {"ETF23": "00991A", "ETF24": "00998A", "ETF25": "00986D", "ETF26": "00409A", "ETF27": "00418A"}
 
 
@@ -45,7 +55,7 @@ def main():
             name = x["twNameFull"]
             funds[fid] = {
                 "id": fid, "name": name, "short": name.replace("復華", "", 1).removesuffix("基金").removesuffix("ETF基金") or name,
-                "code": ETF_CODE.get(fid), "rr": x.get("ec009"), "ccy": x.get("ec006"),
+                "code": ETF_CODE.get(fid), "kind": KIND[fid], "rr": x.get("ec009"), "ccy": x.get("ec006"),
                 "inception": x.get("ec005"), "mgmt_fee": x.get("ec012"), "custody_fee": x.get("ec013"),
                 "manager": x.get("manager"), "ec001": x.get("ec001"), "ec312": x.get("ec312"), "url_kind": "etf" if fid.startswith("ETF") else "fund",
             }
@@ -56,6 +66,8 @@ def main():
             g["peer"] = {"asof": ref["asof"], "source": "pdf-snapshot",
                          "avg": dict(zip(k, a["vals"])), "n": a["counts"][0]}
         groups.append(g)
+    missing = [f for f in funds if f not in KIND]
+    assert not missing, f"未分類基金: {missing}"
     json.dump({"groups": groups, "funds": funds}, open(ROOT / "data/fund_universe.json", "w", encoding="utf-8"),
               ensure_ascii=False, indent=1)
     print("funds", len(funds), "groups", len(groups), "with peer", sum(1 for g in groups if "peer" in g))

@@ -1,3 +1,6 @@
+export type Kind = "stock" | "balanced" | "bond" | "combo" | "money";
+export const KIND_LABEL: Record<Kind, string> = { stock: "股票型", balanced: "平衡型", bond: "債券型", combo: "組合型", money: "貨幣型" };
+
 export type Metrics = {
   asof: string; nav: number; chg_pct?: number;
   ytd: number | null; w1: number | null; m1: number | null; m3: number | null; y1: number | null; y2: number | null;
@@ -7,7 +10,7 @@ export type Metrics = {
 };
 export type FundMeta = {
   id: string; name: string; short: string; code: string | null; rr: string | null; ccy: string | null;
-  inception: string; mgmt_fee: string | null; custody_fee: string | null;
+  kind: Kind; inception: string; mgmt_fee: string | null; custody_fee: string | null;
   manager: { name: string }[] | null; url_kind: "fund" | "etf";
 };
 export type Peer = { asof: string; source: string; n: number; avg: Record<"ytd" | "w1" | "m1" | "m3" | "y1" | "y2", number | null> };
@@ -18,6 +21,6 @@ export type FundsFile = { generated_at: string; universe: { groups: Group[]; fun
 /** 傳給 client 的一列 */
 export type Row = {
   id: string; name: string; short: string; code: string | null; rr: string | null; ccy: string | null;
-  section: string; group: string; groupIdx: number; m: Metrics; scale: Scale | null;
+  kind: Kind; isEtf: boolean; section: string; group: string; groupIdx: number; m: Metrics; scale: Scale | null;
 };
 export type NavSeries = { d: string[]; n: number[]; i: number[] };

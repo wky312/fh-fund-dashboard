@@ -4,28 +4,27 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import Card from "./Card";
 import ContactCta from "./ContactCta";
+import DayGrid, { parseDays } from "./DayGrid";
 import LineChart from "./LineChart";
+import PeriodPicker, { addYears, isDate } from "./PeriodPicker";
 import { simulate } from "@/lib/dca";
-import type { NavSeries } from "@/lib/types";
+import { KIND_LABEL, type Kind, type NavSeries } from "@/lib/types";
 import { chgColor, fmt, fmtPct, ymd } from "@/lib/format";
 
-export type CalcFund = { id: string; short: string; section: string; ccy: string | null };
+export type CalcFund = { id: string; short: string; section: string; kind: Kind; ccy: string | null };
 
 const unit = (ccy: string | null) => (!ccy || ccy === "新臺幣" ? "NT$" : ccy === "美元" ? "US$" : ccy === "人民幣" ? "CN¥" : ccy === "南非幣" ? "ZAR " : "");
 const money = (v: number, u: string) => `${u}${fmt(v, 0)}`;
 const wan = (v: number) => (Math.abs(v) >= 1e8 ? `${fmt(v / 1e8, 2)}億` : Math.abs(v) >= 1e4 ? `${fmt(v / 1e4, 0)}萬` : fmt(v, 0));
-const addYears = (iso: string, n: number) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCFullYear(d.getUTCFullYear() + n); return d.toISOString().slice(0, 10); };
-
-const PRESETS = [{ k: "1Y", y: 1 }, { k: "3Y", y: 3 }, { k: "5Y", y: 5 }, { k: "10Y", y: 10 }, { k: "成立以來", y: 0 }] as const;
 
 export default function DcaCalc({ funds, latestAsof }: { funds: CalcFund[]; latestAsof: string }) {
   const sp = useSearchParams();
   const initial = funds.find((f) => f.id === sp.get("fund"))?.id ?? funds.find((f) => f.id === "03")?.id ?? funds[0].id;
   const [fundId, setFundId] = useState(initial);
-  const [amount, setAmount] = useState(10000);
-  const [days, setDays] = useState<number[]>([6]);
+  const [amount, setAmount] = useState(() => Number(sp.get("amount")) || 10000);
+  const [days, setDays] = useState<number[]>(() => parseDays(sp.get("days")) ?? [6]);
   const [feePct, setFeePct] = useState(0);
-  const [start, setStart] = useState(addYears(latestAsof, -5));
+  const [start, setStart] = useState(() => addYears(latestAsof, -(Number(sp.get("years")) || 5)));
   const [end, setEnd] = useState(latestAsof);
   const [showLump, setShowLump] = useState(true);
   const [navs, setNavs] = useState<Record<string, NavSeries>>({});
@@ -43,15 +42,13 @@ export default function DcaCalc({ funds, latestAsof }: { funds: CalcFund[]; late
 
   const fund = funds.find((f) => f.id === fundId)!;
   const u = unit(fund.ccy);
-  const sections = useMemo(() => [...new Set(funds.map((f) => f.section))], [funds]);
+  const kinds = useMemo(() => (["stock", "balanced"] as Kind[]).filter((k) => funds.some((f) => f.kind === k)), [funds]);
   const firstDate = nav?.d[0];
   const lastDate = nav?.d.at(-1) ?? latestAsof;
   // 日期欄位保留使用者輸入的原始值（逐段輸入時才不會被重設）；只有「計算」時才夾到資料範圍
-  const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
   const datesOk = isDate(start) && isDate(end);
   const endEff = end > lastDate ? lastDate : end;
   const startEff = firstDate && start < firstDate ? firstDate : start;
-  const clampedNote = datesOk && firstDate && start < firstDate ? `起日早於此基金淨值資料起點，已自動從 ${ymd(firstDate)} 起算` : null;
   const valid = datesOk && amount > 0 && days.length > 0 && startEff < endEff;
   const daysKey = days.join(",");
 
@@ -74,7 +71,6 @@ export default function DcaCalc({ funds, latestAsof }: { funds: CalcFund[]; late
     return out;
   }, [nav, valid, amount, days, endEff, feePct, firstDate]);
 
-  const setPreset = (y: number) => { setEnd(lastDate); setStart(y === 0 ? (firstDate ?? addYears(latestAsof, -20)) : addYears(lastDate, -y)); };
   const inp = "rounded-md border border-line bg-inset px-2.5 py-1.5 text-sm text-t1 outline-none focus:border-line2";
 
   return (
@@ -82,9 +78,9 @@ export default function DcaCalc({ funds, latestAsof }: { funds: CalcFund[]; late
       <Card title="試算條件" className="h-fit lg:sticky lg:top-16">
         <label className="flex flex-col gap-1 text-xs text-t3">基金
           <select value={fundId} onChange={(e) => { setFundId(e.target.value); setFailed(null); }} className={inp}>
-            {sections.map((s) => (
-              <optgroup key={s} label={s}>
-                {funds.filter((f) => f.section === s).map((f) => <option key={f.id} value={f.id}>{f.short}{f.ccy && f.ccy !== "新臺幣" ? `（${f.ccy}）` : ""}</option>)}
+            {kinds.map((k) => (
+              <optgroup key={k} label={KIND_LABEL[k]}>
+                {funds.filter((f) => f.kind === k).map((f) => <option key={f.id} value={f.id}>{f.short}{f.ccy && f.ccy !== "新臺幣" ? `（${f.ccy}）` : ""}</option>)}
               </optgroup>
             ))}
           </select>
@@ -92,35 +88,9 @@ export default function DcaCalc({ funds, latestAsof }: { funds: CalcFund[]; late
         <label className="flex flex-col gap-1 text-xs text-t3">每次扣款金額（{u.trim() || fund.ccy}）
           <input type="number" min={1000} step={1000} value={amount} onChange={(e) => setAmount(Number(e.target.value))} className={inp} />
         </label>
-        <div className="flex flex-col gap-1.5 text-xs text-t3">
-          <span>每月扣款日（可複選，遇非營業日順延至下一個營業日）</span>
-          <div className="grid grid-cols-7 gap-1">
-            {Array.from({ length: 28 }, (_, k) => k + 1).map((dd) => {
-              const on = days.includes(dd);
-              return (
-                <button key={dd} type="button" aria-pressed={on}
-                  onClick={() => setDays((cur) => (on ? (cur.length > 1 ? cur.filter((x) => x !== dd) : cur) : [...cur, dd].sort((a, b) => a - b)))}
-                  className={`rounded border py-1 font-mono text-[12px] ${on ? "border-info bg-info/20 text-t1" : "border-line text-t3 hover:bg-row hover:text-t2"}`}>{dd}</button>
-              );
-            })}
-          </div>
-          <span className="text-t2">每月 {days.length} 次（{days.join("、")} 日），每月共投入 {money(amount * days.length, u)}</span>
-        </div>
-        <div className="flex flex-col gap-1 text-xs text-t3">投資期間
-          <div className="flex flex-wrap gap-1">
-            {PRESETS.map((p) => (
-              <button key={p.k} type="button" onClick={() => setPreset(p.y)} className="rounded border border-line px-2 py-1 text-t2 hover:bg-row hover:text-t1">{p.k}</button>
-            ))}
-          </div>
-          <div className="mt-1 flex items-center gap-1.5">
-            <input type="date" value={start} onChange={(e) => setStart(e.target.value)} className={`${inp} w-full`} />
-            <span>→</span>
-            <input type="date" value={end} onChange={(e) => setEnd(e.target.value)} className={`${inp} w-full`} />
-          </div>
-          {firstDate && <span>此基金淨值資料自 {ymd(firstDate)} 起，至 {ymd(lastDate)}</span>}
-          {clampedNote && <span className="text-warn">{clampedNote}</span>}
-          {datesOk && end > lastDate && <span className="text-warn">迄日晚於最新淨值日，已算到 {ymd(lastDate)}</span>}
-        </div>
+        <DayGrid label="每月扣款日（可複選，遇非營業日順延至下一個營業日）" days={days} onChange={setDays}
+          footer={<>每月 {days.length} 次（{days.join("、")} 日），每月共投入 {money(amount * days.length, u)}</>} />
+        <PeriodPicker start={start} end={end} onStart={setStart} onEnd={setEnd} firstDate={firstDate} lastDate={lastDate} defaultEnd={latestAsof} />
         <label className="flex flex-col gap-1 text-xs text-t3">申購手續費（%，選填）
           <input type="number" min={0} max={5} step={0.1} value={feePct} onChange={(e) => setFeePct(Number(e.target.value))} className={inp} />
         </label>

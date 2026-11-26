@@ -7,7 +7,10 @@ export const metadata = { title: "定期定額試算" };
 
 export default function DcaPage() {
   const { rows, latestAsof } = loadAll();
-  const funds: CalcFund[] = rows.map((r) => ({ id: r.id, short: r.short, section: r.section, ccy: r.ccy }));
+  // 試算只開放股票型與平衡型「基金」（組合型、債券型、貨幣型與主動式 ETF 不列入）
+  const funds: CalcFund[] = rows
+    .filter((r) => (r.kind === "stock" || r.kind === "balanced") && !r.isEtf)
+    .map((r) => ({ id: r.id, short: r.short, section: r.section, kind: r.kind, ccy: r.ccy }));
   return (
     <>
       <div className="mb-5">
