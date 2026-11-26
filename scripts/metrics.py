@@ -46,14 +46,16 @@ def compute(series, inception: dt.date | None = None, use_adj=True, rnd=True):
     if last_i >= 1:
         out["chg_pct"] = pct(series[last_i - 1][1], series[last_i][1], rnd)
 
-    def period(start_d, label):
+    def period(start_d, label, since_inception_ok=False):
         i = _on_or_before(dates, start_d)
+        if i is None and since_inception_ok and dates[0] >= start_d:
+            i = 0  # 今年才成立的基金：YTD = 成立以來（PDF 口徑，起點為首筆淨值）
         if i is None or i >= last_i:
             out[label] = None
             return
         out[label] = pct(idx[i], idx[last_i], rnd)
 
-    period(dt.date(last_d.year - 1, 12, 31), "ytd")
+    period(dt.date(last_d.year - 1, 12, 31), "ytd", since_inception_ok=True)
     period(last_d - dt.timedelta(days=7), "w1")
     for lab, n in (("m1", 1), ("m3", 3), ("y1", 12), ("y2", 24)):
         period(_shift_months(last_d, n), lab)
@@ -62,7 +64,11 @@ def compute(series, inception: dt.date | None = None, use_adj=True, rnd=True):
     for y in range(last_d.year - 1, last_d.year - 7, -1):
         e = _on_or_before(dates, dt.date(y, 12, 31))
         s = _on_or_before(dates, dt.date(y - 1, 12, 31))
-        if e is None or s is None or dates[e].year != y or s == e:
+        if e is None or dates[e].year != y:
+            continue
+        if s is None:  # 該年度才成立 → 以首筆淨值為起點
+            s = 0
+        if s == e:
             continue
         years[str(y)] = pct(idx[s], idx[e], rnd)
     out["years"] = years

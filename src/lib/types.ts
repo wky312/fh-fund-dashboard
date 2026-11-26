@@ -1,0 +1,23 @@
+export type Metrics = {
+  asof: string; nav: number; chg_pct?: number;
+  ytd: number | null; w1: number | null; m1: number | null; m3: number | null; y1: number | null; y2: number | null;
+  years: Record<string, number>;
+  high_nav: number; high_date: string; dd_from_high: number; dd_from_high_raw: number;
+  cagr?: number; vol?: number;
+};
+export type FundMeta = {
+  id: string; name: string; short: string; code: string | null; rr: string | null; ccy: string | null;
+  inception: string; mgmt_fee: string | null; custody_fee: string | null;
+  manager: { name: string }[] | null; url_kind: "fund" | "etf";
+};
+export type Peer = { asof: string; source: string; n: number; avg: Record<"ytd" | "w1" | "m1" | "m3" | "y1" | "y2", number | null> };
+export type Group = { section: string; label: string; funds: string[]; peer?: Peer };
+export type Scale = { ym: string; scale_twd: number | null; nav_twd: number | null; units: number | null; investors: number | null; buy_twd: number | null; sell_twd: number | null };
+export type FundsFile = { generated_at: string; universe: { groups: Group[]; funds: Record<string, FundMeta> }; metrics: Record<string, Metrics> };
+
+/** 傳給 client 的一列 */
+export type Row = {
+  id: string; name: string; short: string; code: string | null; rr: string | null; ccy: string | null;
+  section: string; group: string; groupIdx: number; m: Metrics; scale: Scale | null;
+};
+export type NavSeries = { d: string[]; n: number[]; i: number[] };

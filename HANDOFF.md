@@ -4,12 +4,19 @@
 - ✅ Phase 0：private repo `wky312/fh-fund-dashboard`
 - ✅ Phase 1 資料管線：54 檔（PDF 第一頁）淨值＋配息 → 還原指數 → 指標，輸出 `public/data/funds.json`、`public/data/nav/*.json`；原始快取 `data/nav_raw/`（已 commit，增量更新用）
 - ✅ 與內部 PDF（2026/11/25）逐欄比對腳本；公會月底規模/單位數抓取（`scripts/fetch_scale.py`）
-- ⬜ **尚未做**：Next.js 前端、Vercel 專案、Supabase 後台（推薦基金/聯絡設定）、試算頁、市場多空頁
+- ✅ **Next.js 前端（Phase 1）**：首頁（推薦基金卡＋各類型 YTD）、`/funds` 基金總覽（績效/年度/規模三視角、熱力格、同類型平均列、排序、搜尋）、`/funds/[id]` 單檔頁（淨值、回檔、區間/年度報酬 vs 同類型、基本資料）、`/returns` 區間報酬（排行＋勾選疊圖＋自訂區間）、`/contact`
+- ⬜ **尚未做**：Vercel 專案/部署、Supabase 後台（推薦基金/聯絡設定）、試算頁、市場多空頁；`src/config/site.ts` 聯絡資訊與 `src/config/featured.json` 推薦基金目前是**示意/待填**
 - ⬜ GitHub Actions（`.github/workflows/update-data.yml`）已寫好但**還沒手動觸發測試**；需確認 push 權限與排程
 
 ## 先讀
 1. `docs/PLAN.md`：版面、功能、分期（使用者已核准）
 2. `docs/DATA_NOTES.md`：復華 API 坑、與 PDF 差異、規模/單位數/同類平均來源盤點
+
+## 前端（src/）
+- Next.js 16（App Router，**params 是 Promise、用 `PageProps<'/…'>`；先 `npx next typegen`**），Tailwind v4，設計語言沿用 macro-dashboard（深色卡片、漲紅跌綠、熱力格）
+- 資料全部靜態：`src/lib/data.ts` 讀 `public/data/*.json`（build 時生成 62 頁）；**資料更新後要重新 build/部署才會反映**（尚未設計自動部署，見下）
+- 圖表自寫 SVG（`LineChart.tsx`、`Bars.tsx`、`Sparkline.tsx`），不依賴圖表套件
+- 本機：`npm ci && npm run dev`；`npm run build` 驗證
 
 ## 環境
 - Python 3.12+，`pip install requests pdfplumber`（pdfplumber 只在解析 PDF 時需要）
@@ -25,10 +32,10 @@
 - 聯絡資訊：LINE、復華線上開戶網址、電話/Email 尚未提供
 
 ## 下一步（建議順序）
-1. Next.js 骨架（App Router + TS + Tailwind），讀 `public/data/funds.json`
-2. 基金總覽頁（PDF 分組、三種欄位視角、台灣漲紅跌綠）→ 區間報酬頁（參考 macro-dashboard 設計）→ 單檔頁
-3. 給使用者看 localhost → 同意後才 `vercel --prod`（Git 自動部署預設不可靠，手動部署）
-4. Supabase 後台（推薦基金）→ 試算 → 市場多空
+1. 使用者看過 localhost 後調整版面
+2. 每日資料更新如何觸發部署（Actions commit 資料後 → Vercel deploy hook；Git 自動部署預設不可靠）
+3. 同意後才 `vercel --prod`
+4. Supabase 後台（推薦基金、聯絡設定）→ 定期定額/母子基金試算 → 市場多空頁
 
 ## 規則提醒
 - 部署上線前必須使用者明說；漲紅跌綠；對外前建議法遵確認（績效揭露、風險警語）

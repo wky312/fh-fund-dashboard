@@ -1,5 +1,5 @@
 """公會 IN2201：每月底的基金規模、受益權單位數、受益人數、當月申購/買回（月資料，約落後 1~1.5 個月）。
-輸出 data/scale_sitca.json：{fundID: {ym, scale_twd, units, nav, investors, buy_twd, sell_twd}}。
+輸出 public/data/scale_sitca.json：{fundID: {ym, scale_twd, units, nav, investors, buy_twd, sell_twd}}。
 用法: python scripts/fetch_scale.py [YYYYMM]  （預設自動往前找第一個有資料的月份）"""
 import datetime as dt, json, pathlib, re, sys
 import requests
@@ -66,7 +66,7 @@ def main():
         r = cand[0]
         out[fid] = {"ym": ym, "sitca_name": r[2], "scale_twd": num(r[5]), "nav_twd": num(r[8]), "units": num(r[10]),
                     "investors": num(r[13]), "buy_twd": num(r[14]), "sell_twd": num(r[16])}
-    json.dump({"ym": ym, "funds": out}, open(ROOT / "data/scale_sitca.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    json.dump({"ym": ym, "funds": out}, open(ROOT / "public/data/scale_sitca.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print("matched", len(out), "missing", miss)
 
 
