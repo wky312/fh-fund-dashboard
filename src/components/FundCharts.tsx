@@ -26,8 +26,11 @@ export default function FundCharts({ d, n, i }: { d: string[]; n: number[]; i: n
     let s = d.findIndex((x) => x >= c);
     if (s < 0) s = 0;
     const x = d.slice(s), nav = n.slice(s), idx = i.slice(s);
-    let peak = -Infinity;
-    const dd = idx.map((v) => { peak = Math.max(peak, v); return (v / peak - 1) * 100; });
+    const dd: number[] = [];
+    for (let k = 0, peak = -Infinity; k < idx.length; k++) {
+      peak = Math.max(peak, idx[k]);
+      dd.push((idx[k] / peak - 1) * 100);
+    }
     // 還原淨值以區間起點的原始淨值為基準，讓兩條線起點一致
     const scale = nav[0] / idx[0];
     return { x, nav, adjNav: idx.map((v) => v * scale), dd };

@@ -4,8 +4,8 @@
 - ✅ Phase 0：private repo `wky312/fh-fund-dashboard`
 - ✅ Phase 1 資料管線：54 檔（PDF 第一頁）淨值＋配息 → 還原指數 → 指標，輸出 `public/data/funds.json`、`public/data/nav/*.json`；原始快取 `data/nav_raw/`（已 commit，增量更新用）
 - ✅ 與內部 PDF（2026/11/25）逐欄比對腳本；公會月底規模/單位數抓取（`scripts/fetch_scale.py`）
-- ✅ **Next.js 前端（Phase 1）**：首頁（推薦基金卡＋各類型 YTD）、`/funds` 基金總覽（績效/年度/規模三視角、熱力格、同類型平均列、排序、搜尋）、`/funds/[id]` 單檔頁（淨值、回檔、區間/年度報酬 vs 同類型、基本資料）、`/returns` 區間報酬（排行＋勾選疊圖＋自訂區間）、`/contact`
-- ⬜ **尚未做**：Vercel 專案/部署、Supabase 後台（推薦基金/聯絡設定）、試算頁、市場多空頁；`src/config/site.ts` 聯絡資訊與 `src/config/featured.json` 推薦基金目前是**示意/待填**
+- ✅ **Next.js 前端（Phase 1）**：首頁（推薦基金卡＋各類型 YTD）、`/funds` 基金總覽（績效/年度/規模三視角、熱力格、同類型平均列、排序、搜尋）、`/funds/[id]` 單檔頁（淨值、回檔、區間/年度報酬 vs 同類型、基本資料）、`/returns` 區間報酬（排行＋勾選疊圖＋自訂區間）、`/contact`、**`/calc` 試算入口＋`/calc/dca` 定期定額試算**（`src/lib/dca.ts` 回測引擎：還原指數當價格、扣款日順延、XIRR、單筆比較、各起始年份表；`?fund=<id>` 可預選基金）
+- ⬜ **尚未做**：Vercel 專案/部署、Supabase 後台（推薦基金/聯絡設定）、**複合投資法（母子基金）試算**（`/calc` 已預留入口）、市場多空頁；`src/config/site.ts` 聯絡資訊與 `src/config/featured.json` 推薦基金目前是**示意/待填**
 - ⬜ GitHub Actions（`.github/workflows/update-data.yml`）已寫好但**還沒手動觸發測試**；需確認 push 權限與排程
 
 ## 先讀
@@ -15,7 +15,8 @@
 ## 前端（src/）
 - Next.js 16（App Router，**params 是 Promise、用 `PageProps<'/…'>`；先 `npx next typegen`**），Tailwind v4，設計語言沿用 macro-dashboard（深色卡片、漲紅跌綠、熱力格）
 - 資料全部靜態：`src/lib/data.ts` 讀 `public/data/*.json`（build 時生成 62 頁）；**資料更新後要重新 build/部署才會反映**（尚未設計自動部署，見下）
-- 圖表自寫 SVG（`LineChart.tsx`、`Bars.tsx`、`Sparkline.tsx`），不依賴圖表套件
+- 圖表自寫 SVG（`LineChart.tsx` 會量測容器寬度重繪、`Bars.tsx`、`Sparkline.tsx`），不依賴圖表套件
+- ESLint 的 React 19 規則：不可在 map/effect 內重新指派外部變數（用迴圈）
 - 本機：`npm ci && npm run dev`；`npm run build` 驗證
 
 ## 環境
@@ -35,7 +36,7 @@
 1. 使用者看過 localhost 後調整版面
 2. 每日資料更新如何觸發部署（Actions commit 資料後 → Vercel deploy hook；Git 自動部署預設不可靠）
 3. 同意後才 `vercel --prod`
-4. Supabase 後台（推薦基金、聯絡設定）→ 定期定額/母子基金試算 → 市場多空頁
+4. 母子基金試算（`/calc/mother-child`，沿用 `src/lib/dca.ts` 的 `firstOnOrAfter/xirr`）→ Supabase 後台（推薦基金、聯絡設定）→ 市場多空頁
 
 ## 規則提醒
 - 部署上線前必須使用者明說；漲紅跌綠；對外前建議法遵確認（績效揭露、風險警語）

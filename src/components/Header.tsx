@@ -5,6 +5,7 @@ const NAV = [
   { href: "/", label: "推薦基金" },
   { href: "/funds", label: "基金總覽" },
   { href: "/returns", label: "區間報酬" },
+  { href: "/calc", label: "試算" },
   { href: "/contact", label: "聯絡我" },
 ];
 

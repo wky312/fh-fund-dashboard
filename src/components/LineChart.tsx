@@ -1,22 +1,31 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export type LSeries = { key: string; name: string; color: string; y: (number | null)[] };
 
 /** 輕量 SVG 折線圖：共用 x 軸（日期字串陣列）、多條線、十字線 tooltip。 */
-export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toFixed(2), zeroLine = false, fill = false, capTop }: {
-  x: string[]; series: LSeries[]; height?: number; fmtY?: (v: number) => string; zeroLine?: boolean; fill?: boolean; capTop?: number;
+export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toFixed(2), zeroLine = false, fill = false, capTop, capBottom }: {
+  x: string[]; series: LSeries[]; height?: number; fmtY?: (v: number) => string; zeroLine?: boolean; fill?: boolean; capTop?: number; capBottom?: number;
 }) {
-  const W = 900, L = 52, R = 10, T = 10, B = 24;
+  const L = 52, R = 10, T = 10, B = 24;
   const ref = useRef<SVGSVGElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(900); // 依實際寬度繪製，避免窄螢幕上文字被整張縮小
   const [hi, setHi] = useState<number | null>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setW(Math.max(240, Math.round(e.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const n = x.length;
   const vals = series.flatMap((s) => s.y.filter((v): v is number => v != null));
   if (n < 2 || !vals.length) return <div className="py-10 text-center text-xs text-t3">資料不足</div>;
   let lo = Math.min(...vals), hiV = Math.max(...vals);
   if (zeroLine) { lo = Math.min(lo, 0); hiV = Math.max(hiV, 0); }
-  const pad = (hiV - lo || 1) * 0.06; lo -= pad; hiV = capTop != null ? capTop : hiV + pad;
+  const pad = (hiV - lo || 1) * 0.06; lo = capBottom != null ? capBottom : lo - pad; hiV = capTop != null ? capTop : hiV + pad;
   const sx = (i: number) => L + (i / (n - 1)) * (W - L - R);
   const sy = (v: number) => T + (1 - (v - lo) / (hiV - lo)) * (height - T - B);
   const path = (y: (number | null)[]) => {
@@ -25,7 +34,8 @@ export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toF
     return d;
   };
   const yt = Array.from({ length: 5 }, (_, k) => lo + ((hiV - lo) * k) / 4);
-  const xt = Array.from({ length: 5 }, (_, k) => Math.round(((n - 1) * k) / 4));
+  const nx = W < 520 ? 3 : 5;
+  const xt = Array.from({ length: nx }, (_, k) => Math.round(((n - 1) * k) / (nx - 1)));
   const onMove = (e: React.MouseEvent | React.TouchEvent) => {
     const r = ref.current!.getBoundingClientRect();
     const cx = "touches" in e ? e.touches[0].clientX : e.clientX;
@@ -33,8 +43,8 @@ export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toF
     setHi(Math.max(0, Math.min(n - 1, Math.round(((px - L) / (W - L - R)) * (n - 1)))));
   };
   return (
-    <div className="relative w-full select-none">
-      <svg ref={ref} viewBox={`0 0 ${W} ${height}`} className="w-full" style={{ height }} preserveAspectRatio="none"
+    <div ref={box} className="relative w-full select-none">
+      <svg ref={ref} viewBox={`0 0 ${W} ${height}`} className="w-full" style={{ height }}
         onMouseMove={onMove} onTouchMove={onMove} onMouseLeave={() => setHi(null)} onTouchEnd={() => setHi(null)}>
         {yt.map((v, k) => (
           <g key={k}>
