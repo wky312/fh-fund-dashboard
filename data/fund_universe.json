@@ -1,0 +1,1599 @@
+{
+ "groups": [
+  {
+   "section": "國內股票",
+   "label": "國內股票",
+   "funds": [
+    "01",
+    "06",
+    "08",
+    "15",
+    "03",
+    "117",
+    "122"
+   ],
+   "peer": {
+    "asof": "2026-11-25",
+    "source": "pdf-snapshot",
+    "avg": {
+     "ytd": 24.79,
+     "w1": -8.66,
+     "m1": -28.9,
+     "m3": -29.97,
+     "y1": 37.84,
+     "y2": 82.22
+    },
+    "n": 138
+   }
+  },
+  {
+   "section": "國內平衡",
+   "label": "國內平衡",
+   "funds": [
+    "04",
+    "07",
+    "11",
+    "13"
+   ],
+   "peer": {
+    "asof": "2026-11-25",
+    "source": "pdf-snapshot",
+    "avg": {
+     "ytd": 22.41,
+     "w1": -6.28,
+     "m1": -22.93,
+     "m3": -23.82,
+     "y1": 30.79,
+     "y2": 59.84
+    },
+    "n": 18
+   }
+  },
+  {
+   "section": "國內組合型",
+   "label": "國內組合型",
+   "funds": [
+    "79"
+   ],
+   "peer": {
+    "asof": "2026-11-25",
+    "source": "pdf-snapshot",
+    "avg": {
+     "ytd": 8.96,
+     "w1": -2.36,
+     "m1": -7.69,
+     "m3": -9.51,
+     "y1": 12.55,
+     "y2": 23.6
+    },
+    "n": 23
+   }
+  },
+  {
+   "section": "海外平衡",
+   "label": "全球平衡",
+   "funds": [
+    "12"
+   ],
+   "peer": {
+    "asof": "2026-11-25",
+    "source": "pdf-snapshot",
+    "avg": {
+     "ytd": 2.08,
+     "w1": -1.61,
+     "m1": -8.17,
+     "m3": -10.94,
+     "y1": 4.52,
+     "y2": 17.52
+    },
+    "n": 7
+   }
+  },
+  {
+   "section": "海外平衡",
+   "label": "亞太平衡",
+   "funds": [
+    "16"
+   ],
+   "peer": {
+    "asof": "2026-11-25",
+    "source": "pdf-snapshot",
+    "avg": {
+     "ytd": 13.97,
+     "w1": -1.2,
+     "m1": -9.75,
+     "m3": -13.96,
+     "y1": 18.54,
+     "y2": 39.43
+    },
+    "n": 8
+   }
+  },
+  {
+   "section": "海外平衡",
+   "label": "中國平衡",
+   "funds": [
+    "53"
+   ],
+   "peer": {
+    "asof": "2026-11-25",
+    "source": "pdf-snapshot",
+    "avg": {
+     "ytd": -4.21,
+     "w1": -1.6,
+     "m1": -4.77,
+     "m3": -9.35,
+     "y1": -1.86,
+     "y2": 14.12
+    },
+    "n": 4
+   }
+  },
+  {
+   "section": "大中華",
+   "label": "大中華",
+   "funds": [
+    "24",
+    "29"
+   ],
+   "peer": {
+    "asof": "2026-11-25",
+    "source": "pdf-snapshot",
+    "avg": {
+     "ytd": -3.61,
+     "w1": -1.36,
+     "m1": -13.39,
+     "m3": -23.08,
+     "y1": 4.2,
+     "y2": 25.8
+    },
+    "n": 34
+   }
+  },
+  {
+   "section": "大中華",
+   "label": "中國A股",
+   "funds": [
+    "57"
+   ],
+   "peer": {
+    "asof": "2026-11-25",
+    "source": "pdf-snapshot",
+    "avg": {
+     "ytd": -11.45,
+     "w1": -1.16,
+     "m1": -6.97,
+     "m3": -18.85,
+     "y1": -3.41,
+     "y2": 13.24
+    },
+    "n": 11
+   }
+  },
+  {
+   "section": "亞太股票",
+   "label": "亞太股票",
+   "funds": [
+    "18",
+    "34",
+    "82"
+   ],
+   "peer": {
+    "asof": "2026-11-25",
+    "source": "pdf-snapshot",
+    "avg": {
+     "ytd": 13.91,
+     "w1": -1.58,
+     "m1": -10.78,
+     "m3": -16.21,
+     "y1": 20.98,
+     "y2": 44.41
+    },
+    "n": 31
+   }
+  },
+  {
+   "section": "全球股票",
+   "label": "全球股票",
+   "funds": [
+    "23",
+    "46",
+    "77"
+   ],
+   "peer": {
+    "asof": "2026-11-25",
+    "source": "pdf-snapshot",
+    "avg": {
+     "ytd": 7.24,
+     "w1": -1.96,
+     "m1": -7.46,
+     "m3": -9.59,
+     "y1": 9.46,
+     "y2": 20.92
+    },
+    "n": 76
+   }
+  },
+  {
+   "section": "美國股票",
+   "label": "美國股票",
+   "funds": [
+    "47"
+   ],
+   "peer": {
+    "asof": "2026-11-25",
+    "source": "pdf-snapshot",
+    "avg": {
+     "ytd": 0.75,
+     "w1": null,
+     "m1": -10.55,
+     "m3": -12.8,
+     "y1": 2.03,
+     "y2": 8.37
+    },
+    "n": 7
+   }
+  },
+  {
+   "section": "平衡組合",
+   "label": "平衡組合",
+   "funds": [
+    "28",
+    "26",
+    "14",
+    "22",
+    "49"
+   ],
+   "peer": {
+    "asof": "2026-11-25",
+    "source": "pdf-snapshot",
+    "avg": {
+     "ytd": 5.0,
+     "w1": -1.29,
+     "m1": -5.2,
+     "m3": -6.34,
+     "y1": 7.8,
+     "y2": 13.88
+    },
+    "n": 36
+   }
+  },
+  {
+   "section": "全球債券",
+   "label": "全球債券",
+   "funds": [
+    "10"
+   ],
+   "peer": {
+    "asof": "2026-11-25",
+    "source": "pdf-snapshot",
+    "avg": {
+     "ytd": 0.86,
+     "w1": 0.72,
+     "m1": 0.6,
+     "m3": 0.48,
+     "y1": 1.04,
+     "y2": 3.01
+    },
+    "n": 27
+   }
+  },
+  {
+   "section": "投資等級債",
+   "label": "全球投資等級債",
+   "funds": [
+    "25"
+   ],
+   "peer": {
+    "asof": "2026-11-25",
+    "source": "pdf-snapshot",
+    "avg": {
+     "ytd": 4.11,
+     "w1": 0.29,
+     "m1": 0.79,
+     "m3": 1.86,
+     "y1": 4.71,
+     "y2": 7.89
+    },
+    "n": 6
+   }
+  },
+  {
+   "section": "投資等級債",
+   "label": "A級到期債",
+   "funds": [
+    "119",
+    "120"
+   ],
+   "peer": {
+    "asof": "2026-11-25",
+    "source": "pdf-snapshot",
+    "avg": {
+     "ytd": 1.52,
+     "w1": 0.81,
+     "m1": 0.96,
+     "m3": 1.07,
+     "y1": 1.67,
+     "y2": 7.86
+    },
+    "n": 3
+   }
+  },
+  {
+   "section": "新興高收益債",
+   "label": "新興高收益債",
+   "funds": [
+    "32"
+   ],
+   "peer": {
+    "asof": "2026-11-25",
+    "source": "pdf-snapshot",
+    "avg": {
+     "ytd": 0.97,
+     "w1": -1.25,
+     "m1": -1.96,
+     "m3": -3.45,
+     "y1": 2.39,
+     "y2": 6.33
+    },
+    "n": 8
+   }
+  },
+  {
+   "section": "債券組合",
+   "label": "債券組合",
+   "funds": [
+    "17"
+   ],
+   "peer": {
+    "asof": "2026-11-25",
+    "source": "pdf-snapshot",
+    "avg": {
+     "ytd": 0.27,
+     "w1": -0.02,
+     "m1": -0.15,
+     "m3": -1.35,
+     "y1": 1.2,
+     "y2": 4.32
+    },
+    "n": 16
+   }
+  },
+  {
+   "section": "全球資源",
+   "label": "全球資源",
+   "funds": [
+    "27"
+   ],
+   "peer": {
+    "asof": "2026-11-25",
+    "source": "pdf-snapshot",
+    "avg": {
+     "ytd": 2.48,
+     "w1": -4.66,
+     "m1": -9.03,
+     "m3": -12.89,
+     "y1": 6.74,
+     "y2": 9.62
+    },
+    "n": 7
+   }
+  },
+  {
+   "section": "證券化",
+   "label": "證券化",
+   "funds": [
+    "20"
+   ],
+   "peer": {
+    "asof": "2026-11-25",
+    "source": "pdf-snapshot",
+    "avg": {
+     "ytd": 6.46,
+     "w1": -1.14,
+     "m1": 2.11,
+     "m3": -3.77,
+     "y1": 6.59,
+     "y2": 7.89
+    },
+    "n": 11
+   }
+  },
+  {
+   "section": "指數基金",
+   "label": "指數基金",
+   "funds": [
+    "101",
+    "104",
+    "107",
+    "110",
+    "115",
+    "112",
+    "126",
+    "131",
+    "128"
+   ],
+   "peer": {
+    "asof": "2026-11-25",
+    "source": "pdf-snapshot",
+    "avg": {
+     "ytd": -1.98,
+     "w1": -1.55,
+     "m1": -3.42,
+     "m3": -3.89,
+     "y1": 0.29,
+     "y2": 8.44
+    },
+    "n": 18
+   }
+  },
+  {
+   "section": "貨幣市場",
+   "label": "貨幣市場",
+   "funds": [
+    "02",
+    "05"
+   ],
+   "peer": {
+    "asof": "2026-11-25",
+    "source": "pdf-snapshot",
+    "avg": {
+     "ytd": 1.37,
+     "w1": 0.03,
+     "m1": 0.15,
+     "m3": 0.41,
+     "y1": 1.51,
+     "y2": 2.98
+    },
+    "n": 35
+   }
+  },
+  {
+   "section": "主動式ETF",
+   "label": "主動式ETF",
+   "funds": [
+    "ETF23",
+    "ETF24",
+    "ETF25",
+    "ETF26",
+    "ETF27"
+   ]
+  }
+ ],
+ "funds": {
+  "01": {
+   "id": "01",
+   "name": "復華復華基金",
+   "short": "復華",
+   "code": null,
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "1998/01/23",
+   "mgmt_fee": "1.60%",
+   "custody_fee": "0.140%",
+   "manager": [
+    {
+     "name": "呂宏宇",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "06": {
+   "id": "06",
+   "name": "復華數位經濟基金",
+   "short": "數位經濟",
+   "code": null,
+   "rr": "RR5",
+   "ccy": "新臺幣",
+   "inception": "2000/05/10",
+   "mgmt_fee": "1.60%",
+   "custody_fee": "0.140%",
+   "manager": [
+    {
+     "name": "顧克勤",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "08": {
+   "id": "08",
+   "name": "復華中小精選基金",
+   "short": "中小精選",
+   "code": null,
+   "rr": "RR5",
+   "ccy": "新臺幣",
+   "inception": "2001/04/03",
+   "mgmt_fee": "1.60%",
+   "custody_fee": "0.150%",
+   "manager": [
+    {
+     "name": "趙建彰",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "15": {
+   "id": "15",
+   "name": "復華全方位基金A類型",
+   "short": "全方位基金A類型",
+   "code": null,
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "2005/08/01",
+   "mgmt_fee": "1.60%",
+   "custody_fee": "0.140%",
+   "manager": [
+    {
+     "name": "戎宜蘋",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "03": {
+   "id": "03",
+   "name": "復華高成長基金",
+   "short": "高成長",
+   "code": null,
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "1998/10/17",
+   "mgmt_fee": "1.60%",
+   "custody_fee": "0.150%",
+   "manager": [
+    {
+     "name": "呂宏宇",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "117": {
+   "id": "117",
+   "name": "復華台灣好收益基金",
+   "short": "台灣好收益",
+   "code": null,
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "2021/01/11",
+   "mgmt_fee": "1.60%",
+   "custody_fee": "0.11%~0.12%",
+   "manager": [
+    {
+     "name": "顧克勤",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 1,
+   "url_kind": "fund"
+  },
+  "122": {
+   "id": "122",
+   "name": "復華台灣科技高股息基金A類型",
+   "short": "台灣科技高股息基金A類型",
+   "code": null,
+   "rr": "RR5",
+   "ccy": "新臺幣",
+   "inception": "2024/04/30",
+   "mgmt_fee": "1.60%",
+   "custody_fee": "0.12%~0.15%",
+   "manager": [
+    {
+     "name": "戎宜蘋",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "04": {
+   "id": "04",
+   "name": "復華傳家基金",
+   "short": "傳家",
+   "code": null,
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "1999/08/10",
+   "mgmt_fee": "1.20%",
+   "custody_fee": "0.150%",
+   "manager": [
+    {
+     "name": "趙建彰",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "07": {
+   "id": "07",
+   "name": "復華傳家二號基金",
+   "short": "傳家二號",
+   "code": null,
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "2000/09/06",
+   "mgmt_fee": "1.20%",
+   "custody_fee": "0.120%",
+   "manager": [
+    {
+     "name": "郭家宏",
+     "isShow": 0,
+     "experience": "<p>經歷：復華投信股票研究處投資經理</p>"
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "11": {
+   "id": "11",
+   "name": "復華人生目標基金",
+   "short": "人生目標",
+   "code": null,
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "2003/03/03",
+   "mgmt_fee": "1.20%",
+   "custody_fee": "0.120%",
+   "manager": [
+    {
+     "name": "郭家宏",
+     "isShow": 0,
+     "experience": "<p>經歷：復華投信股票研究處投資經理</p>"
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "13": {
+   "id": "13",
+   "name": "復華神盾基金",
+   "short": "神盾",
+   "code": null,
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "2004/04/20",
+   "mgmt_fee": "1.20%",
+   "custody_fee": "0.095%",
+   "manager": [
+    {
+     "name": "趙建彰",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "79": {
+   "id": "79",
+   "name": "復華台灣智能基金",
+   "short": "台灣智能",
+   "code": null,
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "2017/01/16",
+   "mgmt_fee": "1.20%",
+   "custody_fee": "0.110%",
+   "manager": [
+    {
+     "name": "劉明滄",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "12": {
+   "id": "12",
+   "name": "復華全球平衡基金-新臺幣",
+   "short": "全球平衡基金-新臺幣",
+   "code": null,
+   "rr": "RR3",
+   "ccy": "新臺幣",
+   "inception": "2004/01/02",
+   "mgmt_fee": "1.50%",
+   "custody_fee": "0.250%",
+   "manager": [
+    {
+     "name": "胡家菱",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "16": {
+   "id": "16",
+   "name": "復華亞太平衡基金",
+   "short": "亞太平衡",
+   "code": null,
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "2006/04/17",
+   "mgmt_fee": "1.50%",
+   "custody_fee": "0.180%",
+   "manager": [
+    {
+     "name": "吳承恩",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "53": {
+   "id": "53",
+   "name": "復華中國新經濟平衡基金-新臺幣",
+   "short": "中國新經濟平衡基金-新臺幣",
+   "code": null,
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "2015/05/26",
+   "mgmt_fee": "1.60%",
+   "custody_fee": "0.240%",
+   "manager": [
+    {
+     "name": "胡家菱",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "24": {
+   "id": "24",
+   "name": "復華華人世紀基金",
+   "short": "華人世紀",
+   "code": null,
+   "rr": "RR5",
+   "ccy": "新臺幣",
+   "inception": "2009/01/05",
+   "mgmt_fee": "1.80%",
+   "custody_fee": "0.260%",
+   "manager": [
+    {
+     "name": "胡家菱",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "29": {
+   "id": "29",
+   "name": "復華大中華中小策略基金",
+   "short": "大中華中小策略",
+   "code": null,
+   "rr": "RR5",
+   "ccy": "新臺幣",
+   "inception": "2010/12/27",
+   "mgmt_fee": "2.00%",
+   "custody_fee": "0.240%",
+   "manager": [
+    {
+     "name": "楊書婷",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "57": {
+   "id": "57",
+   "name": "復華中國新經濟A股基金-新臺幣",
+   "short": "中國新經濟A股基金-新臺幣",
+   "code": null,
+   "rr": "RR5",
+   "ccy": "新臺幣",
+   "inception": "2015/05/26",
+   "mgmt_fee": "2.00%",
+   "custody_fee": "0.260%",
+   "manager": [
+    {
+     "name": "楊書婷",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "18": {
+   "id": "18",
+   "name": "復華亞太成長基金",
+   "short": "亞太成長",
+   "code": null,
+   "rr": "RR5",
+   "ccy": "新臺幣",
+   "inception": "2007/01/22",
+   "mgmt_fee": "2.00%",
+   "custody_fee": "0.260%",
+   "manager": [
+    {
+     "name": "林光佑",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "34": {
+   "id": "34",
+   "name": "復華東協世紀基金",
+   "short": "東協世紀",
+   "code": null,
+   "rr": "RR5",
+   "ccy": "新臺幣",
+   "inception": "2011/10/24",
+   "mgmt_fee": "2.00%",
+   "custody_fee": "0.240%",
+   "manager": [
+    {
+     "name": "林光佑",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "82": {
+   "id": "82",
+   "name": "復華亞太神龍科技基金-新臺幣",
+   "short": "亞太神龍科技基金-新臺幣",
+   "code": null,
+   "rr": "RR5",
+   "ccy": "新臺幣",
+   "inception": "2018/01/31",
+   "mgmt_fee": "2.00%",
+   "custody_fee": "0.260%",
+   "manager": [
+    {
+     "name": "王萬里",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "23": {
+   "id": "23",
+   "name": "復華全球大趨勢基金-新臺幣",
+   "short": "全球大趨勢基金-新臺幣",
+   "code": null,
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "2008/04/30",
+   "mgmt_fee": "2.00%",
+   "custody_fee": "0.260%",
+   "manager": [
+    {
+     "name": "王萬里",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "46": {
+   "id": "46",
+   "name": "復華全球消費基金-新臺幣",
+   "short": "全球消費基金-新臺幣",
+   "code": null,
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "2013/11/13",
+   "mgmt_fee": "2.00%",
+   "custody_fee": "0.260%",
+   "manager": [
+    {
+     "name": "張正宇",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "77": {
+   "id": "77",
+   "name": "復華全球物聯網科技基金-新臺幣",
+   "short": "全球物聯網科技基金-新臺幣",
+   "code": null,
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "2016/07/04",
+   "mgmt_fee": "2.00%",
+   "custody_fee": "0.260%",
+   "manager": [
+    {
+     "name": "黃俊瑞",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "47": {
+   "id": "47",
+   "name": "復華美國新星基金-新臺幣",
+   "short": "美國新星基金-新臺幣",
+   "code": null,
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "2013/11/13",
+   "mgmt_fee": "2.00%",
+   "custody_fee": "0.150%",
+   "manager": [
+    {
+     "name": "黃俊瑞",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "28": {
+   "id": "28",
+   "name": "復華新興債股動力組合基金-新臺幣",
+   "short": "新興債股動力組合基金-新臺幣",
+   "code": null,
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "2010/09/01",
+   "mgmt_fee": "1.50%",
+   "custody_fee": "0.140%",
+   "manager": [
+    {
+     "name": "劉明滄",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "26": {
+   "id": "26",
+   "name": "復華高益策略組合基金",
+   "short": "高益策略組合",
+   "code": null,
+   "rr": "RR3",
+   "ccy": "新臺幣",
+   "inception": "2009/10/20",
+   "mgmt_fee": "1.50%",
+   "custody_fee": "0.140%",
+   "manager": [
+    {
+     "name": "吳易欣",
+     "isShow": 0,
+     "experience": "簡歷簡歷簡歷簡歷簡歷"
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "14": {
+   "id": "14",
+   "name": "復華奧林匹克全球組合基金",
+   "short": "奧林匹克全球組合",
+   "code": null,
+   "rr": "RR3",
+   "ccy": "新臺幣",
+   "inception": "2005/04/21",
+   "mgmt_fee": "1.00%",
+   "custody_fee": "0.130%",
+   "manager": [
+    {
+     "name": "王品昕",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "22": {
+   "id": "22",
+   "name": "復華奧林匹克全球優勢組合基金-新臺幣A",
+   "short": "奧林匹克全球優勢組合基金-新臺幣A",
+   "code": null,
+   "rr": "RR3",
+   "ccy": "新臺幣",
+   "inception": "2007/11/26",
+   "mgmt_fee": "1.00%",
+   "custody_fee": "0.130%",
+   "manager": [
+    {
+     "name": "朱展志",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "49": {
+   "id": "49",
+   "name": "復華全球戰略配置強基金-新臺幣",
+   "short": "全球戰略配置強基金-新臺幣",
+   "code": null,
+   "rr": "RR3",
+   "ccy": "新臺幣",
+   "inception": "2014/07/09",
+   "mgmt_fee": "1.45%",
+   "custody_fee": "0.140%",
+   "manager": [
+    {
+     "name": "劉明滄",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "10": {
+   "id": "10",
+   "name": "復華全球債券基金",
+   "short": "全球債券",
+   "code": null,
+   "rr": "RR2",
+   "ccy": "新臺幣",
+   "inception": "2002/08/02",
+   "mgmt_fee": "1.00%",
+   "custody_fee": "0.160%",
+   "manager": [
+    {
+     "name": "吳易欣",
+     "isShow": 0,
+     "experience": "簡歷簡歷簡歷簡歷簡歷"
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "25": {
+   "id": "25",
+   "name": "復華全球短期收益基金-新臺幣",
+   "short": "全球短期收益基金-新臺幣",
+   "code": null,
+   "rr": "RR2",
+   "ccy": "新臺幣",
+   "inception": "2009/05/07",
+   "mgmt_fee": "0.60%",
+   "custody_fee": "0.140%",
+   "manager": [
+    {
+     "name": "黃媛君",
+     "isShow": 0,
+     "experience": "<p>黃媛君經理人的簡介</p>"
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "119": {
+   "id": "119",
+   "name": "復華三至八年機動到期A級債券美元基金",
+   "short": "三至八年機動到期A級債券美元",
+   "code": null,
+   "rr": "RR2",
+   "ccy": "美元",
+   "inception": "2023/11/01",
+   "mgmt_fee": "0.50%~3.50%",
+   "custody_fee": "0.12%",
+   "manager": [
+    {
+     "name": "李彥陞",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "120": {
+   "id": "120",
+   "name": "復華三至八年機動到期A級債券台幣基金",
+   "short": "三至八年機動到期A級債券台幣",
+   "code": null,
+   "rr": "RR2",
+   "ccy": "新臺幣",
+   "inception": "2023/11/01",
+   "mgmt_fee": "0.50%~3.50%",
+   "custody_fee": "0.12%",
+   "manager": [
+    {
+     "name": "吳宜潔",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "32": {
+   "id": "32",
+   "name": "復華新興市場非投資等級債券基金-新臺幣A",
+   "short": "新興市場非投資等級債券基金-新臺幣A",
+   "code": null,
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "2011/05/06",
+   "mgmt_fee": "1.35%",
+   "custody_fee": "0.250%",
+   "manager": [
+    {
+     "name": "施尚文",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "17": {
+   "id": "17",
+   "name": "復華全球債券組合基金",
+   "short": "全球債券組合",
+   "code": null,
+   "rr": "RR3",
+   "ccy": "新臺幣",
+   "inception": "2006/09/13",
+   "mgmt_fee": "1.00%",
+   "custody_fee": "0.120%",
+   "manager": [
+    {
+     "name": "王品昕",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "27": {
+   "id": "27",
+   "name": "復華全球原物料基金",
+   "short": "全球原物料",
+   "code": null,
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "2010/03/30",
+   "mgmt_fee": "2.00%",
+   "custody_fee": "0.240%",
+   "manager": [
+    {
+     "name": "蔡盛宇",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "20": {
+   "id": "20",
+   "name": "復華全球資產證券化基金-新臺幣A",
+   "short": "全球資產證券化基金-新臺幣A",
+   "code": null,
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "2007/07/09",
+   "mgmt_fee": "1.60%",
+   "custody_fee": "0.250%",
+   "manager": [
+    {
+     "name": "張正宇",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "101": {
+   "id": "101",
+   "name": "復華已開發國家300股票指數基金-新臺幣",
+   "short": "已開發國家300股票指數基金-新臺幣",
+   "code": null,
+   "rr": "RR3",
+   "ccy": "新臺幣",
+   "inception": "2019/09/04",
+   "mgmt_fee": "0.60%",
+   "custody_fee": "0.10%~0.16%",
+   "manager": [
+    {
+     "name": "吳允翔",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "104": {
+   "id": "104",
+   "name": "復華5至10年期投資等級債券指數基金-新臺幣",
+   "short": "5至10年期投資等級債券指數基金-新臺幣",
+   "code": null,
+   "rr": "RR2",
+   "ccy": "新臺幣",
+   "inception": "2019/09/04",
+   "mgmt_fee": "0.50%",
+   "custody_fee": "0.08%~0.16%",
+   "manager": [
+    {
+     "name": "劉昌祚",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "107": {
+   "id": "107",
+   "name": "復華美元非投資等級債券指數基金-新臺幣A",
+   "short": "美元非投資等級債券指數基金-新臺幣A",
+   "code": null,
+   "rr": "RR3",
+   "ccy": "新臺幣",
+   "inception": "2019/09/04",
+   "mgmt_fee": "0.70%",
+   "custody_fee": "0.08%~0.16%",
+   "manager": [
+    {
+     "name": "許忠成",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "110": {
+   "id": "110",
+   "name": "復華美國標普500低波動指數基金",
+   "short": "美國標普500低波動指數",
+   "code": null,
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "2020/02/26",
+   "mgmt_fee": "0.60%",
+   "custody_fee": "0.08%~0.16%",
+   "manager": [
+    {
+     "name": "吳允翔",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "115": {
+   "id": "115",
+   "name": "復華新興亞洲3至10年期美元債券指數基金-新臺幣",
+   "short": "新興亞洲3至10年期美元債券指數基金-新臺幣",
+   "code": null,
+   "rr": "RR3",
+   "ccy": "新臺幣",
+   "inception": "2020/02/26",
+   "mgmt_fee": "0.60%",
+   "custody_fee": "0.08%~0.16%",
+   "manager": [
+    {
+     "name": "劉昌祚",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "112": {
+   "id": "112",
+   "name": "復華新興市場3年期以上美元主權及類主權債券指數基金-新臺幣",
+   "short": "新興市場3年期以上美元主權及類主權債券指數基金-新臺幣",
+   "code": null,
+   "rr": "RR3",
+   "ccy": "新臺幣",
+   "inception": "2020/02/26",
+   "mgmt_fee": "0.60%",
+   "custody_fee": "0.08%~0.16%",
+   "manager": [
+    {
+     "name": "許忠成",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "126": {
+   "id": "126",
+   "name": "復華台灣菁英50指數基金",
+   "short": "台灣菁英50指數",
+   "code": null,
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "2026/06/30",
+   "mgmt_fee": "最高為0.70%",
+   "custody_fee": "0.03%",
+   "manager": [
+    {
+     "name": "劉昌祚",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "131": {
+   "id": "131",
+   "name": "復華全球創新金融指數基金-新臺幣",
+   "short": "全球創新金融指數基金-新臺幣",
+   "code": null,
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "2026/06/30",
+   "mgmt_fee": "最高為1.20%",
+   "custody_fee": "最高為0.16%",
+   "manager": [
+    {
+     "name": "廖崇文",
+     "isShow": 0,
+     "experience": "<p>經理人簡介</p>"
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "128": {
+   "id": "128",
+   "name": "復華全球AI動力成長指數基金-新臺幣",
+   "short": "全球AI動力成長指數基金-新臺幣",
+   "code": null,
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "2026/06/30",
+   "mgmt_fee": "最高為1.20%",
+   "custody_fee": "最高為0.16%",
+   "manager": [
+    {
+     "name": "吳允翔",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "02": {
+   "id": "02",
+   "name": "復華貨幣市場基金",
+   "short": "貨幣市場",
+   "code": null,
+   "rr": "RR1",
+   "ccy": "新臺幣",
+   "inception": "1998/05/28",
+   "mgmt_fee": "0.10%",
+   "custody_fee": "0.050%",
+   "manager": [
+    {
+     "name": "杜承豪",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "05": {
+   "id": "05",
+   "name": "復華有利貨幣市場基金",
+   "short": "有利貨幣市場",
+   "code": null,
+   "rr": "RR1",
+   "ccy": "新臺幣",
+   "inception": "2000/01/24",
+   "mgmt_fee": "0.10%",
+   "custody_fee": "0.050%",
+   "manager": [
+    {
+     "name": "楊雅婷",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 1,
+   "ec312": 2,
+   "url_kind": "fund"
+  },
+  "ETF23": {
+   "id": "ETF23",
+   "name": "復華台灣未來50主動式ETF基金",
+   "short": "台灣未來50主動式ETF",
+   "code": "00991A",
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "2025/12/09",
+   "mgmt_fee": "最高為1.00%",
+   "custody_fee": "最高為0.040%",
+   "manager": [
+    {
+     "name": "呂宏宇",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 3,
+   "ec312": 1,
+   "url_kind": "etf"
+  },
+  "ETF24": {
+   "id": "ETF24",
+   "name": "復華全球金融股票入息主動式ETF基金",
+   "short": "全球金融股票入息主動式ETF",
+   "code": "00998A",
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "2026/03/31",
+   "mgmt_fee": "最高為1.20%",
+   "custody_fee": "最高為0.140%",
+   "manager": [
+    {
+     "name": "張正宇",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 3,
+   "ec312": 1,
+   "url_kind": "etf"
+  },
+  "ETF25": {
+   "id": "ETF25",
+   "name": "復華全球金融債券入息主動式ETF基金",
+   "short": "全球金融債券入息主動式ETF",
+   "code": "00986D",
+   "rr": "RR2",
+   "ccy": "新臺幣",
+   "inception": "2026/03/31",
+   "mgmt_fee": "最高為0.70%",
+   "custody_fee": "最高為0.100%",
+   "manager": [
+    {
+     "name": "黃媛君",
+     "isShow": 0,
+     "experience": "<p>黃媛君經理人的簡介</p>"
+    }
+   ],
+   "ec001": 3,
+   "ec312": 1,
+   "url_kind": "etf"
+  },
+  "ETF26": {
+   "id": "ETF26",
+   "name": "復華全球未來50主動式ETF基金",
+   "short": "全球未來50主動式ETF",
+   "code": "00409A",
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "2026/08/20",
+   "mgmt_fee": "最高為1.40%",
+   "custody_fee": "最高為0.140%",
+   "manager": [
+    {
+     "name": "胡家菱",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 3,
+   "ec312": 1,
+   "url_kind": "etf"
+  },
+  "ETF27": {
+   "id": "ETF27",
+   "name": "復華台灣新星主動式ETF基金",
+   "short": "台灣新星主動式ETF",
+   "code": "00418A",
+   "rr": "RR4",
+   "ccy": "新臺幣",
+   "inception": "2026/10/29",
+   "mgmt_fee": "1.20%",
+   "custody_fee": "0.035%",
+   "manager": [
+    {
+     "name": "戎宜蘋",
+     "isShow": 0,
+     "experience": ""
+    }
+   ],
+   "ec001": 3,
+   "ec312": 2,
+   "url_kind": "etf"
+  }
+ }
+}

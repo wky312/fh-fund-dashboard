@@ -1,0 +1,24 @@
+name: update-data
+on:
+  schedule:
+    - cron: "30 10 * * 1-5"   # 18:30 TST：國內基金當日淨值
+    - cron: "0 3 * * 2-6"     # 11:00 TST（隔日）：海外基金 T+2 淨值補齊
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install requests
+      - run: python scripts/update_funds.py --delay 0.5
+      - name: Commit data
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/nav_raw public/data
+          git diff --cached --quiet || (git commit -m "data: daily update $(date -u +%F)" && git push)
