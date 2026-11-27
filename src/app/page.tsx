@@ -2,6 +2,7 @@ import Link from "next/link";
 import Bars, { PeerLegend } from "@/components/Bars";
 import Sparkline, { AreaSpark } from "@/components/Sparkline";
 import ContactCta from "@/components/ContactCta";
+import RankingBoard, { type RankRow } from "@/components/RankingBoard";
 import featured from "@/config/featured.json";
 import { SITE } from "@/config/site";
 import { loadAll, loadNav } from "@/lib/data";
@@ -11,7 +12,7 @@ import { KIND_LABEL } from "@/lib/types";
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
 export default function Home() {
-  const { rows, groups } = loadAll();
+  const { rows, groups, latestAsof } = loadAll();
   const byId = new Map(rows.map((r) => [r.id, r]));
   const cards = featured.items.map((it) => ({ it, r: byId.get(it.id)! })).filter((x) => x.r);
   const [lead, ...rest] = cards;
@@ -24,7 +25,7 @@ export default function Home() {
   }).filter((t) => t.avg != null);
   const beat = tiles.filter((t) => t.peer != null && (t.avg as number) > (t.peer as number)).length;
   const comparable = tiles.filter((t) => t.peer != null).length;
-  const top = [...rows].filter((r) => r.m.ytd != null).sort((a, b) => (b.m.ytd as number) - (a.m.ytd as number)).slice(0, 8);
+  const rankRows: RankRow[] = rows.map((r) => ({ id: r.id, short: r.short, kind: KIND_LABEL[r.kind], rr: r.rr, m1: r.m.m1, m3: r.m.m3, ytd: r.m.ytd, y1: r.m.y1 }));
 
   const leadNav = lead ? loadNav(lead.r.id) : null;
   const leadSpark = leadNav?.i.slice(-130) ?? [];
@@ -113,25 +114,7 @@ export default function Home() {
           <p className="text-[11px] leading-relaxed text-t3">YTD；復華基金為本站收錄基金之等權平均；同類型平均為內部資料快照（非每日更新）。</p>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-3 border-t-2 border-t1 pt-3.5">
-          <h2 className="serif text-[22px] font-black">今年以來報酬排行</h2>
-          <ol className="flex flex-col">
-            {top.map((r, k) => (
-              <li key={r.id}>
-                <Link href={`/funds/${r.id}`} className="row-hover flex min-h-[48px] items-center gap-3.5 border-b border-line py-2">
-                  <span className="serif w-6 shrink-0 text-xl font-bold text-t3">{k + 1}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{r.short}</span>
-                    <span className="block text-[11px] text-t3">{KIND_LABEL[r.kind]} · {r.rr}</span>
-                  </span>
-                  <span className="num hidden text-xs text-t3 sm:inline">一年 {fmtPct(r.m.y1)}</span>
-                  <span className="num w-[76px] shrink-0 text-right text-[15px]" style={{ color: chgColor(r.m.ytd) }}>{fmtPct(r.m.ytd)}</span>
-                </Link>
-              </li>
-            ))}
-          </ol>
-          <Link href="/funds" className="text-sm text-accent">全部 {rows.length} 檔 →</Link>
-        </div>
+        <RankingBoard rows={rankRows} total={rows.length} latestAsof={latestAsof} />
       </section>
 
       <p className="-mt-4 max-w-3xl text-xs leading-relaxed text-t3">{SITE.tagline}。點進基金可看完整淨值走勢、區間報酬與風險指標。</p>
