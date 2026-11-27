@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import Bars, { type BarItem } from "./Bars";
+import Bars, { PeerLegend, type BarItem } from "./Bars";
 import Card from "./Card";
 import LineChart from "./LineChart";
 import type { NavSeries } from "@/lib/types";
-import { fmt } from "@/lib/format";
+import { chgColor, fmt, fmtPct } from "@/lib/format";
 
 export type RR = { id: string; short: string; section: string; group: string; asof: string; ytd: number | null; w1: number | null; m1: number | null; m3: number | null; y1: number | null; y2: number | null; peer: Partial<Record<Period, number | null>> };
 type Period = "w1" | "m1" | "m3" | "ytd" | "y1" | "y2";
@@ -14,7 +14,7 @@ const PERIODS: { k: PK; label: string }[] = [
   { k: "w1", label: "一週" }, { k: "m1", label: "一個月" }, { k: "m3", label: "三個月" },
   { k: "ytd", label: "YTD" }, { k: "y1", label: "一年" }, { k: "y2", label: "兩年" }, { k: "custom", label: "自訂區間" },
 ];
-const COLORS = ["#5B8DEF", "#E0A33A", "#9B7BEA", "#4FC3D9", "#E57B45", "#EF5350"];
+const COLORS = ["var(--t1)", "var(--accent)", "#7D8FB5", "#B47C9E", "#6EA59A", "#A88F62"];
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
 function shiftMonths(iso: string, n: number) {
@@ -94,48 +94,53 @@ export default function RangeReturns({ rows, sections, latestAsof }: { rows: RR[
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap rounded-md border border-line p-0.5 text-xs">
+      <div className="flex flex-col gap-3">
+        <div className="chip-row scroll">
           {PERIODS.map((p) => (
-            <button key={p.k} type="button" onClick={() => pickPeriod(p.k)}
-              className={`rounded px-3 py-1 ${period === p.k ? "bg-row text-t1" : "text-t3 hover:text-t2"}`}>{p.label}</button>
+            <button key={p.k} type="button" aria-pressed={period === p.k} onClick={() => pickPeriod(p.k)} className="chip">{p.label}</button>
           ))}
         </div>
         {period === "custom" && (
-          <div className="flex items-center gap-1.5 text-xs text-t2">
-            <input type="date" value={start} max={end} onChange={(e) => setStart(e.target.value)} className="rounded-md border border-line bg-inset px-2 py-1 text-t1" />
+          <div className="flex flex-wrap items-center gap-2 text-xs text-t2">
+            <input type="date" value={start} max={end} onChange={(e) => setStart(e.target.value)} className="inp inp-line !w-auto !px-2 !text-[13px]" />
             <span>→</span>
-            <input type="date" value={end} min={start} max={latestAsof} onChange={(e) => setEnd(e.target.value)} className="rounded-md border border-line bg-inset px-2 py-1 text-t1" />
+            <input type="date" value={end} min={start} max={latestAsof} onChange={(e) => setEnd(e.target.value)} className="inp inp-line !w-auto !px-2 !text-[13px]" />
             {loading && <span className="text-t3">載入淨值中…</span>}
           </div>
         )}
-      </div>
-      <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
-        {["all", ...sections].map((s) => (
-          <button key={s} type="button" onClick={() => setSection(s)}
-            className={`shrink-0 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs ${section === s ? "border-line2 bg-row text-t1" : "border-line text-t3 hover:text-t2"}`}>{s === "all" ? "全部" : s}</button>
-        ))}
+        <div className="chip-row scroll">
+          {["all", ...sections].map((s) => (
+            <button key={s} type="button" aria-pressed={section === s} onClick={() => setSection(s)} className="chip">{s === "all" ? "全部" : s}</button>
+          ))}
+        </div>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <Card title="報酬排行" sub={period === "custom" ? `${start} → ${end}` : "虛線 = 同類型平均（內部快照）· 點基金名稱加入比較（最多 6 檔）"}>
-          <Bars items={items} labelW={150} onToggle={toggle} />
-        </Card>
-        <Card title="走勢比較" sub="區間起點 = 100（還原淨值）" className="h-fit xl:sticky xl:top-16">
+      <div className="mt-2 grid gap-x-12 gap-y-10 [grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr))]">
+        <Card title="走勢比較" sub="區間起點 = 100（還原淨值）· 最多 6 檔" className="h-fit md:sticky md:top-4">
           {overlay ? (
             <>
-              <LineChart x={overlay.x} series={overlay.series} fmtY={(v) => fmt(v, 1)} />
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-t2">
-                {overlay.series.map((s) => (
-                  <button key={s.key} type="button" onClick={() => toggle(s.key)} className="flex items-center gap-1.5 hover:text-t1">
-                    <i className="inline-block h-2 w-2 rounded-full" style={{ background: s.color }} />{s.name} <span className="text-t3">×</span>
-                  </button>
-                ))}
+              <LineChart height={240} x={overlay.x} series={overlay.series} refLine={100} fmtY={(v) => fmt(v, 1)} />
+              <div className="grid grid-cols-1 border-t border-line sm:grid-cols-2 sm:gap-x-6">
+                {overlay.series.map((s) => {
+                  const last = s.y.filter((v): v is number => v != null).at(-1);
+                  return (
+                    <button key={s.key} type="button" onClick={() => toggle(s.key)} title="移除" className="flex min-h-[40px] items-center gap-2.5 border-b border-line text-left text-[13px] hover:opacity-80">
+                      <i className="inline-block h-0.5 w-4 shrink-0" style={{ background: s.color }} />
+                      <span className="min-w-0 flex-1 truncate">{s.name}</span>
+                      <span className="num text-xs" style={{ color: chgColor(last == null ? null : last - 100) }}>{last == null ? "—" : fmtPct(last - 100)}</span>
+                      <span className="text-t3">×</span>
+                    </button>
+                  );
+                })}
               </div>
             </>
           ) : (
-            <div className="py-16 text-center text-xs text-t3">{sel.length ? "載入中…" : "點左側基金名稱，加入走勢比較"}</div>
+            <div className="border-b border-line py-16 text-center text-xs text-t3">{sel.length ? "載入中…" : "勾選下方基金，加入走勢比較"}</div>
           )}
+        </Card>
+        <Card title="報酬排行" sub={period === "custom" ? `${start} → ${end}` : "點基金名稱加入比較（最多 6 檔）"}>
+          {period !== "custom" && <PeerLegend />}
+          <Bars items={items} labelW={136} onToggle={toggle} />
         </Card>
       </div>
     </div>

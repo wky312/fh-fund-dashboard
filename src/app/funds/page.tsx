@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import FundTable from "@/components/FundTable";
+import { PageHead } from "@/components/Card";
 import { loadAll } from "@/lib/data";
 import { ymd } from "@/lib/format";
 
@@ -14,12 +15,8 @@ export default function FundsPage() {
   } catch {}
   return (
     <>
-      <div className="mb-5">
-        <h1 className="text-xl font-semibold text-t1">基金總覽</h1>
-        <p className="mt-1 text-xs text-t3">
-          復華投信共同基金與主動式 ETF · 最新淨值日 {ymd(latestAsof)} · 更新 {generatedAt.slice(0, 16).replace("T", " ")}
-        </p>
-      </div>
+      <PageHead eyebrow="FUNDS · 基金總覽" title="基金總覽"
+        desc={`復華投信共同基金與主動式 ETF · 最新淨值日 ${ymd(latestAsof)} · 更新 ${generatedAt.slice(0, 16).replace("T", " ")}`} />
       <FundTable rows={rows} groups={groups} latestAsof={latestAsof} scaleYm={scaleYm} />
     </>
   );

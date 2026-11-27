@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import Bars from "@/components/Bars";
+import Bars, { PeerLegend } from "@/components/Bars";
 import Card, { Section } from "@/components/Card";
 import ContactCta from "@/components/ContactCta";
 import FundCharts from "@/components/FundCharts";
@@ -51,29 +51,35 @@ export default async function FundPage({ params }: PageProps<"/funds/[id]">) {
 
   return (
     <>
-      <div className="mb-1 text-xs text-t3"><Link href="/funds" className="hover:text-t1">基金總覽</Link> / {r.section}{g.label !== r.section ? ` / ${g.label}` : ""}</div>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold text-t1 sm:text-2xl">{r.name}</h1>
-          <div className="mt-2 flex items-baseline gap-3 font-mono">
-            <span className="text-3xl text-t1">{fmt(m.nav)}</span>
-            <span className="text-sm" style={{ color: chgColor(m.chg_pct) }}>{fmtPct(m.chg_pct)}</span>
-            <span className="text-xs text-t3">淨值日 {ymd(m.asof)}</span>
+      <div className="mb-3 hidden text-xs text-t3 md:block">
+        <Link href="/funds" className="hover:text-t1">基金總覽</Link> / {r.section}{g.label !== r.section ? ` / ${g.label}` : ""}
+      </div>
+      <div className="mb-10 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+        <div className="min-w-0">
+          <h1 className="serif text-[clamp(26px,3.6vw,38px)] font-black leading-[1.2] [text-wrap:balance]">{r.name}</h1>
+          <div className="mt-3.5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <span className="serif text-[36px] font-bold leading-none md:text-[54px]">{fmt(m.nav)}</span>
+            <span className="num text-lg" style={{ color: chgColor(m.chg_pct) }}>{fmtPct(m.chg_pct)}</span>
+            <span className="num text-xs text-t3">淨值日 {ymd(m.asof)}</span>
           </div>
         </div>
-        <div className="flex gap-2 text-sm">
-          <ContactCta label="我想了解這檔基金" className="rounded-md bg-[#06C755] px-4 py-2 font-semibold text-white hover:brightness-110" />
-          <Link href={`/calc/dca?fund=${id}`} className="rounded-md border border-line2 px-4 py-2 text-t1 hover:bg-row">定期定額試算</Link>
-          {meta.code && <a href={`https://fhactiveetf.vercel.app/?tab=summary&etf=${meta.code}`} target="_blank" rel="noopener noreferrer" className="rounded-md border border-line2 px-4 py-2 text-t1 hover:bg-row">看持股分析 ↗</a>}
+        <div className="hidden flex-wrap gap-2.5 md:flex">
+          <ContactCta label="我想了解這檔基金" className="btn btn-primary" />
+          <Link href={`/calc/dca?fund=${id}`} className="btn btn-ghost">定期定額試算</Link>
+          {meta.code && <a href={`https://fhactiveetf.vercel.app/?tab=summary&etf=${meta.code}`} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">看持股分析 ↗</a>}
         </div>
+        {meta.code && (
+          <a href={`https://fhactiveetf.vercel.app/?tab=summary&etf=${meta.code}`} target="_blank" rel="noopener noreferrer" className="text-sm text-accent md:hidden">看持股分析 ↗</a>
+        )}
       </div>
 
       <Section title="淨值與風險">
         <FundCharts d={sample(nav.d)} n={sample(nav.n)} i={sample(nav.i)} />
       </Section>
 
-      <div className="mb-8 grid gap-4 lg:grid-cols-2">
-        <Card title="區間報酬" sub={peer ? `虛線 = 同類型平均（${g.label}，${g.peer!.n} 檔，內部快照 ${md(g.peer!.asof)}）` : "還原（含息）報酬"}>
+      <div className="mb-12 grid gap-x-12 gap-y-10 [grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr))]">
+        <Card title="區間報酬" sub={peer ? `同類型平均：${g.label}，${g.peer!.n} 檔，內部快照 ${md(g.peer!.asof)}` : "還原（含息）報酬"}>
+          {peer && <PeerLegend />}
           <Bars items={ytdPeriods} labelW={56} />
         </Card>
         <Card title="年度報酬" sub="當年度還原報酬">
@@ -82,11 +88,11 @@ export default async function FundPage({ params }: PageProps<"/funds/[id]">) {
       </div>
 
       <Section title="基本資料">
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border border-line bg-line sm:grid-cols-3 lg:grid-cols-4">
+        <div className="grid [grid-template-columns:repeat(auto-fill,minmax(min(50%,220px),1fr))]">
           {stats.map(([k, v]) => (
-            <div key={k} className="bg-card-bg px-4 py-3">
-              <div className="text-[11px] text-t3">{k}</div>
-              <div className="mt-0.5 font-mono text-[13px] text-t1">{v}</div>
+            <div key={k} className="border-b border-line py-3 pr-4">
+              <div className="text-[11.5px] text-t3">{k}</div>
+              <div className="num mt-0.5 text-[13.5px] text-t1">{v}</div>
             </div>
           ))}
         </div>

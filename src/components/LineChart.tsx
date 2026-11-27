@@ -2,11 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 
-export type LSeries = { key: string; name: string; color: string; y: (number | null)[] };
+export type LSeries = { key: string; name: string; color: string; y: (number | null)[]; width?: number; dash?: string; fillColor?: string };
 
-/** 輕量 SVG 折線圖：共用 x 軸（日期字串陣列）、多條線、十字線 tooltip。 */
-export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toFixed(2), zeroLine = false, fill = false, capTop, capBottom }: {
-  x: string[]; series: LSeries[]; height?: number; fmtY?: (v: number) => string; zeroLine?: boolean; fill?: boolean; capTop?: number; capBottom?: number;
+const AXIS = "var(--t3)";
+
+/**
+ * 輕量 SVG 折線圖：共用 x 軸（日期字串陣列）、多條線、十字線 tooltip。
+ * - fill：第一條線與基準（預設圖底，可用 areaBase 指定數值）之間的面積（fillColor 預設 --wash）
+ * - stacked：各條線為「層」，依序疊加成堆疊面積（每層可有 fillColor），tooltip 顯示各層原值
+ * - refLine：水平虛線（例如走勢比較的 100）
+ */
+export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toFixed(2), zeroLine = false, refLine, fill = false, areaBase, stacked = false, capTop, capBottom }: {
+  x: string[]; series: LSeries[]; height?: number; fmtY?: (v: number) => string; zeroLine?: boolean; refLine?: number;
+  fill?: boolean; areaBase?: number; stacked?: boolean; capTop?: number; capBottom?: number;
 }) {
   const R = 10, T = 10, B = 24;
   const ref = useRef<SVGSVGElement>(null);
@@ -21,14 +29,23 @@ export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toF
     return () => ro.disconnect();
   }, []);
   const n = x.length;
-  const vals = series.flatMap((s) => s.y.filter((v): v is number => v != null));
+  // 堆疊：繪圖用累計值，tooltip 仍用原值
+  const plot: (number | null)[][] = stacked
+    ? series.map((_, k) => x.map((__, i) => {
+        let s = 0;
+        for (let j = 0; j <= k; j++) { const v = series[j].y[i]; if (v == null) return null; s += v; }
+        return s;
+      }))
+    : series.map((s) => s.y);
+  const vals = plot.flatMap((y) => y.filter((v): v is number => v != null));
   if (n < 2 || !vals.length) return <div className="py-10 text-center text-xs text-t3">資料不足</div>;
   let lo = Math.min(...vals), hiV = Math.max(...vals);
   if (zeroLine) { lo = Math.min(lo, 0); hiV = Math.max(hiV, 0); }
+  if (refLine != null) { lo = Math.min(lo, refLine); hiV = Math.max(hiV, refLine); }
   const pad = (hiV - lo || 1) * 0.06; lo = capBottom != null ? capBottom : lo - pad; hiV = capTop != null ? capTop : hiV + pad;
   const yt = Array.from({ length: 5 }, (_, k) => lo + ((hiV - lo) * k) / 4);
   const ylabels = yt.map((v) => fmtY(v));
-  const L = Math.max(46, Math.max(...ylabels.map((t) => t.length)) * 6.8 + 12); // 左側留白依 Y 軸標籤長度調整，避免被截掉
+  const L = Math.max(46, Math.max(...ylabels.map((t) => t.length)) * 6.6 + 12); // 左側留白依 Y 軸標籤長度調整
   const sx = (i: number) => L + (i / (n - 1)) * (W - L - R);
   const sy = (v: number) => T + (1 - (v - lo) / (hiV - lo)) * (height - T - B);
   const path = (y: (number | null)[]) => {
@@ -36,7 +53,16 @@ export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toF
     y.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${sx(i).toFixed(1)},${sy(v).toFixed(1)}`; pen = true; });
     return d;
   };
-  const nx = W < 520 ? 3 : 5;
+  const base = height - B;
+  const areaY = areaBase != null ? sy(areaBase) : base; // 面積的基準線（預設圖底）
+  const areaTo = (top: (number | null)[], bottom: (number | null)[] | null) => {
+    const idx = top.map((v, i) => (v == null || (bottom && bottom[i] == null) ? -1 : i)).filter((i) => i >= 0);
+    if (idx.length < 2) return "";
+    const up = idx.map((i, k) => `${k ? "L" : "M"}${sx(i).toFixed(1)},${sy(top[i]!).toFixed(1)}`).join("");
+    const down = [...idx].reverse().map((i) => `L${sx(i).toFixed(1)},${(bottom ? sy(bottom[i]!) : areaY).toFixed(1)}`).join("");
+    return `${up}${down}Z`;
+  };
+  const nx = W < 520 ? 3 : 4;
   const xt = Array.from({ length: nx }, (_, k) => Math.round(((n - 1) * k) / (nx - 1)));
   const onMove = (e: React.MouseEvent | React.TouchEvent) => {
     const r = ref.current!.getBoundingClientRect();
@@ -50,26 +76,32 @@ export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toF
         onMouseMove={onMove} onTouchMove={onMove} onMouseLeave={() => setHi(null)} onTouchEnd={() => setHi(null)}>
         {yt.map((v, k) => (
           <g key={k}>
-            <line x1={L} x2={W - R} y1={sy(v)} y2={sy(v)} stroke="#1d2026" strokeWidth="1" />
-            <text x={L - 6} y={sy(v) + 3.5} textAnchor="end" fontSize="11" fill="#6e747e" fontFamily="var(--font-mono)">{ylabels[k]}</text>
+            {/* 最下方實線為框，其餘為點線 */}
+            <line x1={L} x2={W - R} y1={sy(v)} y2={sy(v)} style={{ stroke: k === 0 ? AXIS : "var(--line)" }} strokeWidth="1" strokeDasharray={k === 0 ? undefined : "1 3"} />
+            <text x={L - 6} y={sy(v) + 3.5} textAnchor="end" fontSize="10.5" style={{ fill: AXIS }} fontFamily="var(--font-mono)">{ylabels[k]}</text>
           </g>
         ))}
-        {zeroLine && <line x1={L} x2={W - R} y1={sy(0)} y2={sy(0)} stroke="#2a2e35" strokeDasharray="3 3" />}
+        {zeroLine && <line x1={L} x2={W - R} y1={sy(0)} y2={sy(0)} style={{ stroke: AXIS }} strokeDasharray="3 3" />}
+        {refLine != null && <line x1={L} x2={W - R} y1={sy(refLine)} y2={sy(refLine)} style={{ stroke: AXIS }} strokeDasharray="3 3" />}
         {xt.map((i) => (
-          <text key={i} x={sx(i)} y={height - 6} textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"} fontSize="11" fill="#6e747e" fontFamily="var(--font-mono)">{x[i].slice(0, 7).replace("-", "/")}</text>
+          <text key={i} x={sx(i)} y={height - 6} textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"} fontSize="10.5" style={{ fill: AXIS }} fontFamily="var(--font-mono)">{x[i].slice(0, 7).replace("-", "/")}</text>
         ))}
-        {fill && series[0] && <path d={`${path(series[0].y)}L${sx(n - 1)},${height - B}L${L},${height - B}Z`} fill={series[0].color} opacity="0.08" />}
-        {series.map((s) => <path key={s.key} d={path(s.y)} fill="none" stroke={s.color} strokeWidth="1.6" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />)}
-        {hi != null && <line x1={sx(hi)} x2={sx(hi)} y1={T} y2={height - B} stroke="#a3a9b3" strokeWidth="1" strokeDasharray="3 3" />}
+        {stacked
+          ? series.map((s, k) => <path key={`a${s.key}`} d={areaTo(plot[k], k ? plot[k - 1] : null)} style={{ fill: s.fillColor ?? s.color }} />)
+          : fill && series[0] && <path d={areaTo(plot[0], null)} style={{ fill: series[0].fillColor ?? "var(--wash)" }} />}
+        {series.map((s, k) => (
+          <path key={s.key} d={path(plot[k])} fill="none" style={{ stroke: s.color }} strokeWidth={s.width ?? 1.6} strokeDasharray={s.dash} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        ))}
+        {hi != null && <line x1={sx(hi)} x2={sx(hi)} y1={T} y2={base} style={{ stroke: "var(--t2)" }} strokeWidth="1" strokeDasharray="3 3" />}
       </svg>
       {hi != null && (
-        <div className="pointer-events-none absolute top-1 z-10 min-w-[120px] rounded-md border border-line2 bg-inset/95 px-2.5 py-1.5 font-mono text-[11px] shadow-lg"
+        <div className="pointer-events-none absolute top-1 z-10 min-w-[120px] border border-t1 bg-background px-2.5 py-1.5 text-[11px]"
           style={{ left: `${(sx(hi) / W) * 100}%`, transform: `translateX(${hi > n * 0.6 ? "-105%" : "8px"})` }}>
-          <div className="mb-0.5 text-t3">{x[hi].replaceAll("-", "/")}</div>
+          <div className="num mb-0.5 text-t3">{x[hi].replaceAll("-", "/")}</div>
           {series.map((s) => (
             <div key={s.key} className="flex items-center justify-between gap-3">
-              <span className="flex items-center gap-1.5 text-t2"><i className="inline-block h-2 w-2 rounded-full" style={{ background: s.color }} />{s.name}</span>
-              <span className="text-t1">{s.y[hi] == null ? "—" : fmtY(s.y[hi]!)}</span>
+              <span className="flex items-center gap-1.5 text-t2"><i className="inline-block h-0.5 w-3" style={{ background: s.color }} />{s.name}</span>
+              <span className="num text-t1">{s.y[hi] == null ? "—" : fmtY(s.y[hi]!)}</span>
             </div>
           ))}
         </div>

@@ -2,12 +2,12 @@
 
 import type { ReactNode } from "react";
 
-/** 每月扣款日（1–28）多選格；至少保留一個 */
+/** 每月扣款日（1–28）7×4 方格多選；至少保留一個 */
 export default function DayGrid({ label, days, onChange, footer }: {
   label: string; days: number[]; onChange: (d: number[]) => void; footer?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-1.5 text-xs text-t3">
+    <div className="flex flex-col gap-2 text-xs text-t3">
       <span>{label}</span>
       <div className="grid grid-cols-7 gap-1">
         {Array.from({ length: 28 }, (_, k) => k + 1).map((dd) => {
@@ -15,7 +15,7 @@ export default function DayGrid({ label, days, onChange, footer }: {
           return (
             <button key={dd} type="button" aria-pressed={on}
               onClick={() => onChange(on ? (days.length > 1 ? days.filter((x) => x !== dd) : days) : [...days, dd].sort((a, b) => a - b))}
-              className={`rounded border py-1 font-mono text-[12px] ${on ? "border-info bg-info/20 text-t1" : "border-line text-t3 hover:bg-row hover:text-t2"}`}>{dd}</button>
+              className={`num flex aspect-square min-h-[34px] items-center justify-center border text-[12.5px] ${on ? "border-t1 bg-t1 text-background" : "border-line text-t2 hover:text-t1"}`}>{dd}</button>
           );
         })}
       </div>

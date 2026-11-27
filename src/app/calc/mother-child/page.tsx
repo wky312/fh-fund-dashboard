@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import MotherChildCalc, { type McFund } from "@/components/MotherChildCalc";
+import { PageHead } from "@/components/Card";
 import { loadAll } from "@/lib/data";
 import { ymd } from "@/lib/format";
 
@@ -14,12 +15,8 @@ export default function MotherChildPage() {
   const childFunds = ok.filter((r) => r.kind === "stock").map(toFund);
   return (
     <>
-      <div className="mb-5">
-        <h1 className="text-xl font-semibold text-t1">複合投資法（母子基金）試算</h1>
-        <p className="mt-1 max-w-3xl text-xs leading-relaxed text-t3">
-          先把資金單筆放進較穩健的母基金，每月固定轉一筆進股票型子基金，累積獲利達停利點就回流母基金。用歷史淨值回測整段過程 · 淨值資料至 {ymd(latestAsof)}
-        </p>
-      </div>
+      <PageHead eyebrow="MOTHER-CHILD · 母子基金試算" title="複合投資法（母子基金）試算"
+        desc={`先把資金單筆放進較穩健的母基金，每月固定轉一筆進股票型子基金，累積獲利達停利點就回流母基金。用歷史淨值回測整段過程 · 淨值資料至 ${ymd(latestAsof)}`} />
       <Suspense fallback={<div className="py-16 text-center text-xs text-t3">載入中…</div>}>
         <MotherChildCalc mothers={mothers} childFunds={childFunds} latestAsof={latestAsof} />
       </Suspense>

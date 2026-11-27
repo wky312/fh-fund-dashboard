@@ -1,34 +1,34 @@
 import Link from "next/link";
-import Card from "@/components/Card";
+import { PageHead } from "@/components/Card";
 
 export const metadata = { title: "投資試算" };
 
 const TOOLS = [
-  { href: "/calc/dca", title: "定期定額試算", desc: "選一檔股票型或平衡型基金、設定每月金額與扣款日（可多日），用真實歷史淨值回測累積成果，並與單筆投入、不同起始年份比較。" },
-  { href: "/calc/mother-child", title: "複合投資法（母子基金）試算", desc: "母基金（平衡／組合／債券型）單筆投入，每月轉申購子基金（股票型），達停利點回流母基金。比較有無停利、與母基金或子基金單筆持有的差異。" },
+  { no: "01", href: "/calc/dca", title: "定期定額試算", desc: "選一檔股票型或平衡型基金、設定每月金額與扣款日（可多日），用真實歷史淨值回測累積成果，並與單筆投入、不同起始年份比較。" },
+  { no: "02", href: "/calc/mother-child", title: "複合投資法（母子基金）試算", desc: "母基金（平衡／組合／債券型）單筆投入，每月轉申購子基金（股票型），達停利點回流母基金。比較有無停利、與母基金或子基金單筆持有的差異。" },
 ];
 
 export default function CalcHub() {
   return (
     <>
-      <h1 className="mb-1 text-xl font-semibold text-t1">投資試算</h1>
-      <p className="mb-6 text-sm text-t2">用歷史資料模擬不同投資方式的結果，協助你做決定。</p>
-      <Link href="/portfolios" className="mb-4 block">
-        <Card title="不想自己選？看我的推薦組合" className="hover:bg-row">
-          <p className="text-sm leading-relaxed text-t2">我整理好的基金搭配與投入方式，附歷史回測摘要，一鍵帶入試算。</p>
-          <span className="text-xs text-t3">查看推薦組合 →</span>
-        </Card>
-      </Link>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <PageHead eyebrow="CALCULATORS · 投資試算" title="投資試算" desc="用歷史資料模擬不同投資方式的結果，協助你做決定。" />
+      <div className="grid gap-x-12 gap-y-10 [grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))]">
         {TOOLS.map((t) => (
-          <Link key={t.title} href={t.href}>
-            <Card title={t.title} className="h-full hover:bg-row">
-              <p className="text-sm leading-relaxed text-t2">{t.desc}</p>
-              <span className="text-xs text-t3">開始試算 →</span>
-            </Card>
+          <Link key={t.href} href={t.href} className="flex flex-col gap-3 border-t-2 border-t1 pt-4 hover:opacity-80">
+            <span className="serif text-[44px] font-bold leading-none text-t3">{t.no}</span>
+            <h2 className="serif text-[26px] font-bold leading-tight">{t.title}</h2>
+            <p className="text-sm leading-[1.75] text-t2">{t.desc}</p>
+            <span className="text-sm font-medium text-accent">開始試算 →</span>
           </Link>
         ))}
       </div>
+      <Link href="/portfolios" className="mt-12 flex flex-wrap items-center justify-between gap-3 border-y border-t1 py-5 hover:opacity-80">
+        <span>
+          <span className="serif block text-[20px] font-bold">不想自己選？看我的推薦組合</span>
+          <span className="mt-1 block text-sm text-t2">我整理好的基金搭配與投入方式，附歷史回測摘要，一鍵帶入試算。</span>
+        </span>
+        <span className="text-sm font-medium text-accent">查看推薦組合 →</span>
+      </Link>
     </>
   );
 }

@@ -1,4 +1,5 @@
 import RangeReturns, { type RR } from "@/components/RangeReturns";
+import { PageHead } from "@/components/Card";
 import { loadAll } from "@/lib/data";
 import { ymd } from "@/lib/format";
 
@@ -14,10 +15,8 @@ export default function ReturnsPage() {
   const sections = [...new Set(groups.map((g) => g.section))];
   return (
     <>
-      <div className="mb-5">
-        <h1 className="text-xl font-semibold text-t1">區間報酬</h1>
-        <p className="mt-1 text-xs text-t3">最新淨值日 {ymd(latestAsof)} · 還原（含息）報酬 · 海外基金淨值為 T+2，區間終點為各基金自己的最新淨值日</p>
-      </div>
+      <PageHead eyebrow="RETURNS · 區間報酬" title="區間報酬"
+        desc={`最新淨值日 ${ymd(latestAsof)} · 還原（含息）報酬 · 海外基金淨值為 T+2，區間終點為各基金自己的最新淨值日`} />
       <RangeReturns rows={data} sections={sections} latestAsof={latestAsof} />
     </>
   );

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Card from "./Card";
 import LineChart from "./LineChart";
-import { fmt } from "@/lib/format";
+import { chgColor, fmt, fmtPct } from "@/lib/format";
 
 const RANGES = [
   { k: "3M", m: 3 }, { k: "6M", m: 6 }, { k: "YTD", m: 0 }, { k: "1Y", m: 12 }, { k: "3Y", m: 36 }, { k: "5Y", m: 60 }, { k: "全部", m: -1 },
@@ -33,28 +33,30 @@ export default function FundCharts({ d, n, i }: { d: string[]; n: number[]; i: n
     }
     // 還原淨值以區間起點的原始淨值為基準，讓兩條線起點一致
     const scale = nav[0] / idx[0];
-    return { x, nav, adjNav: idx.map((v) => v * scale), dd };
+    return { x, nav, adjNav: idx.map((v) => v * scale), dd, ret: (idx[idx.length - 1] / idx[0] - 1) * 100 };
   }, [d, n, i, range]);
 
   const ranges = (
-    <div className="flex flex-wrap items-center gap-1 text-xs">
+    <div className="chip-row scroll">
       {RANGES.map((r) => (
-        <button key={r.k} type="button" onClick={() => setRange(r.k)}
-          className={`rounded px-2 py-1 ${range === r.k ? "bg-row text-t1" : "text-t3 hover:text-t2"}`}>{r.k}</button>
+        <button key={r.k} type="button" aria-pressed={range === r.k} onClick={() => setRange(r.k)} className="chip !min-h-[34px] !px-3">{r.k}</button>
       ))}
     </div>
   );
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid gap-x-12 gap-y-10 [grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr))]">
       <Card title="淨值走勢" sub={adj ? "還原淨值（配息再投入）" : "單位淨值"}
-        right={<div className="flex flex-col items-end gap-1">{ranges}
-          <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-t3">
-            <input type="checkbox" checked={adj} onChange={(e) => setAdj(e.target.checked)} /> 還原淨值
-          </label></div>}>
-        <LineChart x={view.x} series={[{ key: "nav", name: adj ? "還原淨值" : "淨值", color: "#5B8DEF", y: adj ? view.adjNav : view.nav }]} fill />
+        right={<span className="num text-sm" style={{ color: chgColor(view.ret) }}>區間 {fmtPct(view.ret)}</span>}>
+        {ranges}
+        <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-t2">
+          <input type="checkbox" className="sq" checked={adj} onChange={(e) => setAdj(e.target.checked)} /> 還原淨值
+        </label>
+        <LineChart height={220} x={view.x} fill series={[{ key: "nav", name: adj ? "還原淨值" : "淨值", color: "var(--t1)", y: adj ? view.adjNav : view.nav }]} />
       </Card>
-      <Card title="回檔幅度" sub="自區間內高點起算（還原）" right={<span className="text-[11px] text-t3">同左側區間</span>}>
-        <LineChart x={view.x} series={[{ key: "dd", name: "回檔", color: "#26B37F", y: view.dd }]} fmtY={(v) => `${fmt(v, 1)}%`} zeroLine fill capTop={0} />
+      <Card title="回檔幅度" sub="自區間內高點起算（還原）· 與左側同區間"
+        right={<span className="num text-sm text-t2">目前 {fmt(view.dd.at(-1), 1)}% · 最深 {fmt(Math.min(...view.dd), 1)}%</span>}>
+        <LineChart height={150} x={view.x} zeroLine capTop={0} fill areaBase={0} fmtY={(v) => `${fmt(v, 1)}%`}
+          series={[{ key: "dd", name: "回檔", color: "var(--down)", fillColor: "color-mix(in srgb, var(--down) 14%, transparent)", y: view.dd }]} />
       </Card>
     </div>
   );
