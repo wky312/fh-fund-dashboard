@@ -31,7 +31,7 @@ export default function RangeReturns({ rows, sections, latestAsof }: { rows: RR[
   const [period, setPeriod] = useState<PK>("ytd");
   const [section, setSection] = useState("all");
   const [sel, setSel] = useState<string[]>([]);
-  const [start, setStart] = useState(`${Number(latestAsof.slice(0, 4))}-01-01`);
+  const [start, setStart] = useState(periodStart(latestAsof, "ytd")); // 上一年度最後一日，與 YTD 同口徑；非交易日時 onOrBefore 會取前一個交易日
   const [end, setEnd] = useState(latestAsof);
   const [navs, setNavs] = useState<Record<string, NavSeries>>({});
   const [loading, setLoading] = useState(false);
