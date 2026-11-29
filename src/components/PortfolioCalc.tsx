@@ -14,11 +14,11 @@ import { simulate } from "@/lib/engine/simulate";
 import { decodePortfolio, encodePortfolio, type ContractSpec } from "@/lib/engine/specs";
 import { validate } from "@/lib/engine/validate";
 import { chgColor, fmt, fmtPct, ymd } from "@/lib/format";
+import { buildPools, filterEligible } from "@/lib/portfolioPools";
 import { defaultFirstPay, defaultPayAmount, MM_FUND } from "@/lib/monthly";
 
 const money = (v: number) => fmt(v, 0);
 const COLORS = ["#4A7FA7", "#8A8F3C", "#9266A6", "#C27B3E", "#3F9C94", "#A65E6B", "#6B7FD7", "#B0A030"];
-const isTwd = (f: CalcFund) => !f.ccy || f.ccy === "新臺幣";
 
 /** 該合約用到的所有基金（月月領另含貨幣市場基金專戶） */
 export function fundsOf(c: ContractSpec): string[] {
@@ -35,13 +35,7 @@ export default function PortfolioCalc({ funds, latestAsof }: { funds: CalcFund[]
   const router = useRouter();
   const pathname = usePathname();
   const meta = useMemo(() => Object.fromEntries(funds.map((f) => [f.id, f])), [funds]);
-  const pools: FundPools = useMemo(() => ({
-    all: funds,
-    dca: funds.filter((f) => f.kind === "stock" || f.kind === "balanced"),
-    stop: funds.filter((f) => f.kind !== "stock" && !f.distributing && isTwd(f) && f.settle_days != null),
-    origins: funds.filter((f) => isTwd(f) && (f.kind === "balanced" || f.kind === "combo" || f.kind === "bond")),
-    stocks: funds.filter((f) => isTwd(f) && f.kind === "stock"),
-  }), [funds]);
+  const pools: FundPools = useMemo(() => buildPools(funds), [funds]);
 
   // 新合約預設：第一檔股票型基金、最新淨值日往前三年（不早於所涉基金成立日）
   const stock0 = pools.stocks[0] ?? pools.dca[0] ?? funds[0];
@@ -65,8 +59,8 @@ export default function PortfolioCalc({ funds, latestAsof }: { funds: CalcFund[]
     const p = sp.get("p");
     const dec = p ? decodePortfolio(p) : null;
     // 網址是外部輸入：略過引用了不存在（或不開放）基金的合約，避免引擎找不到基金
-    const kept = dec ? dec.contracts.filter((c) => fundsOf(c).every((id) => meta[id] || (id === MM_FUND && c.type === "monthly"))) : null;
-    return { contracts: kept, end: dec?.end, bad: p != null && !dec, dropped: dec && kept ? dec.contracts.length - kept.length : 0 };
+    const f = dec ? filterEligible(dec.contracts, pools) : null;
+    return { contracts: f?.kept ?? null, end: dec?.end, bad: p != null && !dec, dropped: f?.dropped ?? 0 };
   });
   const [contracts, setContracts] = useState<ContractSpec[]>(() => init.contracts ?? [makeContract("lump", "c1")]);
   // 合約編號只增不減（刪除後也不重用）；從網址還原時接在最大編號之後
@@ -117,7 +111,6 @@ export default function PortfolioCalc({ funds, latestAsof }: { funds: CalcFund[]
   const res = useMemo(() => (market && valid.length ? simulate(valid, endEff, market) : null), [market, valid, endEff]);
   const all = res?.stats.all;
   const colors = useMemo(() => Object.fromEntries(valid.map((c, i) => [c.id, COLORS[i % COLORS.length]])), [valid]);
-  const hasForeign = valid.some((c) => fundsOf(c).some((id) => id !== MM_FUND && meta[id] && !isTwd(meta[id])));
 
   const lines = useMemo(() => {
     if (!res || !showBy) return [];
@@ -157,7 +150,7 @@ export default function PortfolioCalc({ funds, latestAsof }: { funds: CalcFund[]
           ))}
         </div>
         {init.bad && <div role="alert" className="border border-line p-3 text-xs text-t2">網址中的組合資料無法讀取，已改為預設內容。</div>}
-        {init.dropped > 0 && <div role="alert" className="border border-line p-3 text-xs text-t2">網址中有 {init.dropped} 筆合約使用了不開放試算的基金，已略過。</div>}
+        {init.dropped > 0 && <div role="alert" className="border border-line p-3 text-xs text-t2">網址中有 {init.dropped} 筆合約使用了不開放試算的基金（例如外幣計價），已略過。</div>}
         {contracts.length === 0 && <div className="py-10 text-center text-xs text-t3">尚無合約，請由上方新增。</div>}
         <div className="grid gap-5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))]">
           {contracts.map((c) => (
@@ -197,7 +190,6 @@ export default function PortfolioCalc({ funds, latestAsof }: { funds: CalcFund[]
             ]} />
             <p className="-mt-4 text-[11px] text-t3">
               報酬率 {fmtPct(all.ret)}　最大回檔 {fmt(all.mdd, 1)}%　停利 {all.stops} 次　期末在途資金 {money(lastTransit)}
-              {hasForeign ? "　含外幣計價基金，合併數字為各幣別數字直接加總（未換算匯率）" : ""}
             </p>
 
             <Card title="合併資產走勢與在途資金" sub={`${ymd(res.x[0])} → ${ymd(res.x.at(-1))}`}

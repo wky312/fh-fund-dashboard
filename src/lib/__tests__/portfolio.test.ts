@@ -35,3 +35,22 @@ test("三合約組合：各線在開始日前為 0，合併統計＝各合約加
   const back = decodePortfolio(encodePortfolio({ end, contracts: specs }))!;
   expect(simulate(back.contracts, back.end!, m).total.at(-1)).toBe(r.total.at(-1));
 });
+
+test("網址還原：外幣基金與不合資格的合約被略過", async () => {
+  const { buildPools, filterEligible } = await import("../portfolioPools");
+  const { loadAll } = await import("../data");
+  const { rows, funds: metas } = loadAll();
+  const fs = rows.filter((r) => !r.isEtf && r.m && metas[r.id].settle_days != null).map((r) => ({
+    id: r.id, kind: metas[r.id].kind, ccy: metas[r.id].ccy, distributing: metas[r.id].distributing, settle_days: metas[r.id].settle_days }));
+  expect(metas["119"].ccy).not.toBe("新臺幣");
+  const pools = buildPools(fs);
+  expect(pools.all.some((f) => f.id === "119")).toBe(false);
+  const dec = decodePortfolio(encodePortfolio({ contracts: [
+    { type: "lump", id: "c1", start: "2020-03-02", fund: "119", amount: 100000, feePct: 0 },
+    { type: "dca", id: "c2", start: "2022-01-03", fund: "119", amount: 10000, days: [6], feePct: 0, double: null, stop: null },
+    ...specs.map((s, i) => ({ ...s, id: `c${i + 3}` }) as ContractSpec),
+  ] }))!;
+  const { kept, dropped } = filterEligible(dec.contracts, pools);
+  expect(dropped).toBe(2);
+  expect(kept.map((c) => c.id)).toEqual(["c3", "c4", "c5"]);
+});

@@ -10,10 +10,11 @@ import type { CompositeCfg } from "@/lib/composite";
 import type { ContractSpec, LumpSpec } from "@/lib/engine/specs";
 import { fmt } from "@/lib/format";
 import { defaultFirstPay, defaultPayAmount } from "@/lib/monthly";
+import type { Pools } from "@/lib/portfolioPools";
 import { KIND_LABEL, type Kind } from "@/lib/types";
 
 /** 組合試算可選的基金池（由 PortfolioCalc 依各類型資格預先分好） */
-export type FundPools = { all: CalcFund[]; dca: CalcFund[]; stop: CalcFund[]; origins: CalcFund[]; stocks: CalcFund[] };
+export type FundPools = Pools<CalcFund>;
 
 const label = "flex flex-col gap-2 text-xs text-t3";
 const TYPE_NAME: Record<ContractSpec["type"], string> = { lump: "單筆", dca: "定時定額", composite: "複合投資法", monthly: "月月領" };

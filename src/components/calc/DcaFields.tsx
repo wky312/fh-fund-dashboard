@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import DayGrid from "../DayGrid";
 import type { CalcFund } from "../DcaCalc";
 import { fmt } from "@/lib/format";
@@ -23,6 +23,7 @@ export default function DcaFields({ value, onChange, dcaFunds, stopFunds, fund, 
   const u = unit(fund.ccy);
   const kinds = (["stock", "balanced"] as Kind[]).filter((k) => dcaFunds.some((f) => f.kind === k));
   const { amount, days, stop } = value;
+  const [lastStop, setLastStop] = useState<DcaForm["stop"]>(null); // 取消勾選後再勾回，沿用上次的停利設定
   return (
     <>
       <label className={label}>基金
@@ -61,7 +62,11 @@ export default function DcaFields({ value, onChange, dcaFunds, stopFunds, fund, 
       <div className={label}>
         <label className="flex cursor-pointer items-center gap-2 text-xs text-t2">
           <input type="checkbox" className="sq" checked={stop !== null} disabled={!stopFunds.length}
-            onChange={(e) => onChange({ stop: e.target.checked ? { tp: 20, to: stopFunds.find((f) => f.id !== value.fund)?.id ?? "", feePct: 0 } : null })} /> 停利（達標全數贖回轉申購他基金）
+            onChange={(e) => {
+              if (!e.target.checked) { setLastStop(stop); onChange({ stop: null }); return; }
+              const to = lastStop && lastStop.to !== value.fund ? lastStop.to : stopFunds.find((f) => f.id !== value.fund)?.id ?? "";
+              onChange({ stop: { tp: lastStop?.tp ?? 20, to, feePct: lastStop?.feePct ?? 0 } });
+            }} /> 停利（達標全數贖回轉申購他基金）
         </label>
         {stop && (
           <>
