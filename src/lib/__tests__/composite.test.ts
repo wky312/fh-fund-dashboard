@@ -65,3 +65,19 @@ test("停利紀錄：成本＝本輪轉申購入帳合計、歷時自本輪首�
   expect(s.held).toBe(Math.round((Date.parse(s.date) - Date.parse(settles[0].date)) / 86400000));
   expect(run.comps.map((c) => c.key)).toEqual(["noStop", "origin", "first"]);
 });
+
+test("月月領網址參數 round trip，預設值", async () => {
+  const { defaultFirstPay, defaultPayAmount, monthlyToQuery, parseMonthlyParams } = await import("../monthly");
+  const cfg = { origin: "12", initial: 1_000_000, days: [6, 20], mode: "enh" as const, feePct: 0, switchFeePct: 0, stopFeePct: 0,
+    targets: [{ fund: "03", amount: 10000, tp: 15 }], payDay: 15 as const, firstPay: "2024-05", payAmount: 8000, multiple: 8 };
+  const q = monthlyToQuery(cfg, 5);
+  const p = parseMonthlyParams((k) => q.get(k), (v) => parseDays(v, 31));
+  expect(p.cfg).toMatchObject({ origin: "12", initial: 1_000_000, days: [6, 20], mode: "enh", targets: cfg.targets });
+  expect([p.payDay, p.firstPay, p.payAmount, p.multiple, p.years]).toEqual([15, "2024-05", 8000, 8, 5]);
+  const d = parseMonthlyParams(() => null, () => null);
+  expect([d.payDay, d.firstPay, d.payAmount, d.multiple]).toEqual([1, null, null, 6]);
+  expect(defaultFirstPay("2024-03-10", 1)).toBe("2024-05");
+  expect(defaultFirstPay("2024-12-20", 15)).toBe("2025-02");
+  expect(defaultFirstPay("2023-01-31", 1)).toBe("2023-04");
+  expect([defaultPayAmount(1_000_000), defaultPayAmount(300_000), defaultPayAmount(3_000_000)]).toEqual([10000, 6000, 10000]);
+});

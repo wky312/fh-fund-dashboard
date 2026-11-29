@@ -8,7 +8,7 @@ import type { FundMeta } from "@/lib/types";
 
 const TAG: Record<TxnTag, string> = {
   buy: "申購", debit: "定期扣款", debit2x: "加倍扣款", switch: "轉換", switch2x: "加倍轉換", switch3x: "三倍轉換",
-  stop: "停利贖回", provision: "預備金", payout: "回流", dividend: "配息", settle: "轉申購入帳",
+  stop: "停利贖回", provision: "提撥專戶", payout: "領回", dividend: "配息", settle: "轉申購入帳",
 };
 
 type FundLite = Pick<FundMeta, "id" | "short">;

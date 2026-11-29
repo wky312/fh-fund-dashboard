@@ -6,6 +6,7 @@ export const metadata = { title: "投資試算" };
 const TOOLS = [
   { no: "01", href: "/calc/dca", title: "定期定額試算", desc: "選一檔股票型或平衡型基金、設定每月金額與扣款日（可多日），用真實歷史淨值回測累積成果，並與單筆投入、不同起始年份比較。" },
   { no: "02", href: "/calc/mother-child", title: "複合投資法（母子基金）試算", desc: "母基金（平衡／組合／債券型）單筆投入，每月轉申購子基金（股票型），達停利點回流母基金。比較有無停利、與母基金或子基金單筆持有的差異。" },
+  { no: "03", href: "/calc/monthly", title: "月月領試算", desc: "原始基金單筆投入、每月轉申購股票型標的，並自動提撥到貨幣市場基金專戶，每月固定領回。依「金複合月月領」約定規則回測，看能領多久、資產怎麼變化。" },
 ];
 
 export default function CalcHub() {
