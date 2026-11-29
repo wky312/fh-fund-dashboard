@@ -1,3 +1,4 @@
+import { makeComposite } from "./contracts/composite";
 import { makeDca } from "./contracts/dca";
 import { makeLump } from "./contracts/lump";
 import type { Contract } from "./contracts/types";
@@ -26,6 +27,8 @@ function makeContract(spec: ContractSpec, m: Market, endIdx: number): Contract {
       return makeLump(spec, m);
     case "dca":
       return makeDca(spec, m, endIdx);
+    case "composite":
+      return makeComposite(spec, m, endIdx);
     default:
       throw new Error(`contract type not implemented: ${spec.type}`);
   }

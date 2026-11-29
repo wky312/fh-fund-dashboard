@@ -1,5 +1,5 @@
 import type { FundInfo, Market } from "./market";
-import type { ContractSpec, DcaSpec } from "./specs";
+import type { CompositeSpec, ContractSpec, DcaSpec, MonthlySpec } from "./specs";
 
 function info(m: Market, id: string): FundInfo | null {
   try {
@@ -63,10 +63,30 @@ function checkDca(spec: DcaSpec, m: Market, out: string[]): void {
   }
 }
 
+function checkComposite(spec: CompositeSpec | MonthlySpec, m: Market, out: string[]): void {
+  const o = info(m, spec.origin);
+  if (!o || !["balanced", "combo", "bond"].includes(o.kind) || o.ccy !== "新臺幣") out.push("此基金不提供複合投資法試算");
+  if (!Number.isFinite(spec.initial) || spec.initial < 240000) out.push("原始基金首次申購金額不得低於新臺幣 240,000 元");
+  const ts = spec.targets;
+  if (ts.length < 1 || ts.length > 5) out.push("轉申購標的須為一至五檔");
+  if (new Set(ts.map((t) => t.fund)).size !== ts.length) out.push("轉申購標的不得重複");
+  for (const t of ts) {
+    if (t.fund === spec.origin) out.push("轉申購標的不得與原始基金重複");
+    const f = info(m, t.fund);
+    if (!f || f.kind !== "stock" || f.ccy !== "新臺幣") out.push("此基金不提供複合投資法試算");
+    if (!Number.isFinite(t.amount) || t.amount < 3000) out.push("每檔每次轉申購金額不得低於新臺幣 3,000 元");
+    if (t.tp !== null && (!isInt(t.tp) || t.tp < 1)) out.push("停利點需至少為 1%，且須為整數");
+  }
+  if (spec.mode === "custom" && (spec.r === undefined || !isInt(spec.r) || spec.r > -5)) {
+    out.push("自訂型態的跌幅門檻須為整數且不高於 -5%");
+  }
+}
+
 /** 回傳錯誤訊息（空陣列＝通過）；訊息為繁體中文，可直接顯示。 */
 export function validate(spec: ContractSpec, m: Market, end: string): string[] {
   const out: string[] = [];
   checkDates(spec, m, end, out);
   if (spec.type === "dca") checkDca(spec, m, out);
+  if (spec.type === "composite" || spec.type === "monthly") checkComposite(spec, m, out);
   return out;
 }
