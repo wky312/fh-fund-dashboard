@@ -12,6 +12,7 @@ export type FundMeta = {
   id: string; name: string; short: string; code: string | null; rr: string | null; ccy: string | null;
   kind: Kind; inception: string; mgmt_fee: string | null; custody_fee: string | null;
   manager: { name: string }[] | null; url_kind: "fund" | "etf";
+  settle_days: number | null; domestic: boolean; tw_eq_bal: boolean; distributing: boolean;
 };
 export type Peer = { asof: string; source: string; n: number; avg: Record<"ytd" | "w1" | "m1" | "m3" | "y1" | "y2", number | null> };
 export type Group = { section: string; label: string; funds: string[]; peer?: Peer };
@@ -23,4 +24,4 @@ export type Row = {
   id: string; name: string; short: string; code: string | null; rr: string | null; ccy: string | null;
   kind: Kind; isEtf: boolean; section: string; group: string; groupIdx: number; m: Metrics; scale: Scale | null;
 };
-export type NavSeries = { d: string[]; n: number[]; i: number[] };
+export type NavSeries = { d: string[]; n: number[]; i: number[]; dv?: Record<string, number> };

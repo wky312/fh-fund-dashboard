@@ -1,6 +1,6 @@
 """產生 data/fund_universe.json：PDF 第一頁的基金清單 + 分類 + 同類型分組 + fundList 基本資料。
 同類型平均目前取自 PDF 參考值（快照），之後換成公會資料源。"""
-import json, sys, pathlib
+import json, re, sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import fh_api
 
@@ -43,6 +43,11 @@ KIND = {
 ETF_CODE = {"ETF23": "00991A", "ETF24": "00998A", "ETF25": "00986D", "ETF26": "00409A", "ETF27": "00418A"}
 
 
+def settle_days(s):
+    m = re.match(r"T\+(\d+)", s or "")
+    return int(m.group(1)) if m else None
+
+
 def main():
     fl = {x["fundID"]: x for x in fh_api.fund_list()}
     ref = json.load(open(ROOT / "data/reference/pdf_20261125.json", encoding="utf-8"))
@@ -58,6 +63,9 @@ def main():
                 "code": ETF_CODE.get(fid), "kind": KIND[fid], "rr": x.get("ec009"), "ccy": x.get("ec006"),
                 "inception": x.get("ec005"), "mgmt_fee": x.get("ec012"), "custody_fee": x.get("ec013"),
                 "manager": x.get("manager"), "ec001": x.get("ec001"), "ec312": x.get("ec312"), "url_kind": "etf" if fid.startswith("ETF") else "fund",
+                "settle_days": settle_days(x.get("ec030")), "domestic": x.get("ec024") == "台灣",
+                "tw_eq_bal": x.get("ec020") in ("國內股票型", "國內平衡型"),
+                "distributing": x.get("ec312") != 2,  # ec312==2：官方「無配息機制」旗標
             }
         g = {"section": section, "label": label, "funds": ids}
         a = avgs.get(idx)

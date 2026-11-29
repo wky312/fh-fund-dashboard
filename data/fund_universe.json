@@ -481,7 +481,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 3,
+   "domestic": true,
+   "tw_eq_bal": true,
+   "distributing": false
   },
   "06": {
    "id": "06",
@@ -503,7 +507,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 3,
+   "domestic": true,
+   "tw_eq_bal": true,
+   "distributing": false
   },
   "08": {
    "id": "08",
@@ -525,7 +533,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 3,
+   "domestic": true,
+   "tw_eq_bal": true,
+   "distributing": false
   },
   "15": {
    "id": "15",
@@ -547,7 +559,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 3,
+   "domestic": true,
+   "tw_eq_bal": true,
+   "distributing": false
   },
   "03": {
    "id": "03",
@@ -569,7 +585,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 3,
+   "domestic": true,
+   "tw_eq_bal": true,
+   "distributing": false
   },
   "117": {
    "id": "117",
@@ -591,7 +611,11 @@
    ],
    "ec001": 1,
    "ec312": 1,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 3,
+   "domestic": true,
+   "tw_eq_bal": true,
+   "distributing": true
   },
   "122": {
    "id": "122",
@@ -613,7 +637,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 3,
+   "domestic": true,
+   "tw_eq_bal": true,
+   "distributing": false
   },
   "04": {
    "id": "04",
@@ -635,7 +663,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 2,
+   "domestic": true,
+   "tw_eq_bal": true,
+   "distributing": false
   },
   "07": {
    "id": "07",
@@ -657,7 +689,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 3,
+   "domestic": true,
+   "tw_eq_bal": true,
+   "distributing": false
   },
   "11": {
    "id": "11",
@@ -679,7 +715,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 3,
+   "domestic": true,
+   "tw_eq_bal": true,
+   "distributing": false
   },
   "13": {
    "id": "13",
@@ -701,7 +741,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 3,
+   "domestic": true,
+   "tw_eq_bal": true,
+   "distributing": false
   },
   "79": {
    "id": "79",
@@ -723,7 +767,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 5,
+   "domestic": true,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "12": {
    "id": "12",
@@ -745,7 +793,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 4,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "16": {
    "id": "16",
@@ -767,7 +819,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 4,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "53": {
    "id": "53",
@@ -789,7 +845,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 5,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "24": {
    "id": "24",
@@ -811,7 +871,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 4,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "29": {
    "id": "29",
@@ -833,7 +897,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 4,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "57": {
    "id": "57",
@@ -855,7 +923,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 5,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "18": {
    "id": "18",
@@ -877,7 +949,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 4,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "34": {
    "id": "34",
@@ -899,7 +975,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 4,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "82": {
    "id": "82",
@@ -921,7 +1001,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 5,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "23": {
    "id": "23",
@@ -943,7 +1027,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 4,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "46": {
    "id": "46",
@@ -965,7 +1053,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 4,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "77": {
    "id": "77",
@@ -987,7 +1079,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 4,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "47": {
    "id": "47",
@@ -1009,7 +1105,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 4,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "28": {
    "id": "28",
@@ -1031,7 +1131,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 6,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "26": {
    "id": "26",
@@ -1053,7 +1157,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 6,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "14": {
    "id": "14",
@@ -1075,7 +1183,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 6,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "22": {
    "id": "22",
@@ -1097,7 +1209,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 6,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "49": {
    "id": "49",
@@ -1119,7 +1235,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 6,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "10": {
    "id": "10",
@@ -1141,7 +1261,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 4,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "25": {
    "id": "25",
@@ -1163,7 +1287,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 3,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "119": {
    "id": "119",
@@ -1185,7 +1313,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 7,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "120": {
    "id": "120",
@@ -1207,7 +1339,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 7,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "32": {
    "id": "32",
@@ -1229,7 +1365,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 6,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "17": {
    "id": "17",
@@ -1251,7 +1391,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 6,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "27": {
    "id": "27",
@@ -1273,7 +1417,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 4,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "20": {
    "id": "20",
@@ -1295,7 +1443,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 5,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "101": {
    "id": "101",
@@ -1317,7 +1469,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 4,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "104": {
    "id": "104",
@@ -1339,7 +1495,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 6,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "107": {
    "id": "107",
@@ -1361,7 +1521,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 6,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "110": {
    "id": "110",
@@ -1383,7 +1547,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 4,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "115": {
    "id": "115",
@@ -1405,7 +1573,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 6,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "112": {
    "id": "112",
@@ -1427,7 +1599,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 6,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "126": {
    "id": "126",
@@ -1449,7 +1625,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 4,
+   "domestic": true,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "131": {
    "id": "131",
@@ -1471,7 +1651,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 5,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "128": {
    "id": "128",
@@ -1493,7 +1677,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 5,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "02": {
    "id": "02",
@@ -1515,7 +1703,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 1,
+   "domestic": true,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "05": {
    "id": "05",
@@ -1537,7 +1729,11 @@
    ],
    "ec001": 1,
    "ec312": 2,
-   "url_kind": "fund"
+   "url_kind": "fund",
+   "settle_days": 1,
+   "domestic": true,
+   "tw_eq_bal": false,
+   "distributing": false
   },
   "ETF23": {
    "id": "ETF23",
@@ -1559,7 +1755,11 @@
    ],
    "ec001": 3,
    "ec312": 1,
-   "url_kind": "etf"
+   "url_kind": "etf",
+   "settle_days": null,
+   "domestic": true,
+   "tw_eq_bal": false,
+   "distributing": true
   },
   "ETF24": {
    "id": "ETF24",
@@ -1581,7 +1781,11 @@
    ],
    "ec001": 3,
    "ec312": 1,
-   "url_kind": "etf"
+   "url_kind": "etf",
+   "settle_days": null,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": true
   },
   "ETF25": {
    "id": "ETF25",
@@ -1603,7 +1807,11 @@
    ],
    "ec001": 3,
    "ec312": 1,
-   "url_kind": "etf"
+   "url_kind": "etf",
+   "settle_days": null,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": true
   },
   "ETF26": {
    "id": "ETF26",
@@ -1625,7 +1833,11 @@
    ],
    "ec001": 3,
    "ec312": 1,
-   "url_kind": "etf"
+   "url_kind": "etf",
+   "settle_days": null,
+   "domestic": false,
+   "tw_eq_bal": false,
+   "distributing": true
   },
   "ETF27": {
    "id": "ETF27",
@@ -1647,7 +1859,11 @@
    ],
    "ec001": 3,
    "ec312": 2,
-   "url_kind": "etf"
+   "url_kind": "etf",
+   "settle_days": null,
+   "domestic": true,
+   "tw_eq_bal": false,
+   "distributing": false
   }
  }
 }

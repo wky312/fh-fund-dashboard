@@ -73,7 +73,7 @@ def main():
                     print("連續 5 檔失敗，疑似被擋，中止（保留舊資料）"); break
     # 重建輸出（只用有快取的）
     (PUB / "nav").mkdir(parents=True, exist_ok=True)
-    funds_out = {}
+    funds_out, cal = {}, set()
     for fid, meta in uni["funds"].items():
         raw = load_raw(fid)
         if len(raw["rows"]) < 5:
@@ -82,8 +82,14 @@ def main():
         m = metrics.compute(series, inception=dt.datetime.strptime(meta["inception"], "%Y/%m/%d").date())
         funds_out[fid] = m
         idx = metrics.build_index(series)
-        json.dump({"d": [r[0] for r in raw["rows"]], "n": [r[1] for r in raw["rows"]], "i": [round(v, 4) for v in idx]},
-                  open(PUB / f"nav/{fid}.json", "w"), separators=(",", ":"))
+        out = {"d": [r[0] for r in raw["rows"]], "n": [r[1] for r in raw["rows"]], "i": [round(v, 4) for v in idx]}
+        dv = {s[0].isoformat(): s[2] for s in series if s[2]}  # 除息落點淨值日 → 每單位配息
+        if dv:
+            out["dv"] = dv
+        json.dump(out, open(PUB / f"nav/{fid}.json", "w"), separators=(",", ":"))
+        if meta.get("domestic") and meta.get("ccy") == "新臺幣" and meta.get("url_kind") == "fund":
+            cal.update(out["d"])
+    json.dump({"d": sorted(cal)}, open(PUB / "calendar.json", "w"), separators=(",", ":"))
     json.dump({"generated_at": dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(timespec="seconds"),
                "universe": uni, "metrics": funds_out},
               open(PUB / "funds.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
