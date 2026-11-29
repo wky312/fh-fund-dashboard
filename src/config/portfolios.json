@@ -1,19 +1,62 @@
 {
-  "_note": "示意資料：之後改由後台（Supabase）管理。type = mother-child（母子基金）或 dca（定期定額）；基金以 fundID 指定；years＝回測回看年數；reason＝推薦理由（由你填寫）。",
+  "_note": "示意資料：之後改由後台（Supabase）管理。type = mother-child（複合投資法／母子基金）或 dca（定期定額）；基金以 fundID 指定；origin＝原始基金、targets＝轉申購標的（1–5 檔，tp＝停利點 %，null＝不停利）、mode＝扣款型態（std/enh/agg/custom，custom 需 r）；years＝回測回看年數；reason＝推薦理由（由你填寫）。",
   "items": [
     {
-      "id": "p1", "type": "mother-child", "tag": "母子基金", "name": "（示意）穩健布局台股成長",
-      "mother": "12", "child": "03", "initial": 1000000, "per": 10000, "days": [6], "tp": 15, "years": 5,
-      "reason": "（示意）推薦理由由後台填寫：為什麼這樣搭配、適合什麼樣的客戶、需要注意的風險。"
+      "id": "p1",
+      "type": "mother-child",
+      "tag": "母子基金",
+      "name": "（示意）穩健布局台股成長",
+      "initial": 1000000,
+      "days": [
+        6
+      ],
+      "years": 5,
+      "reason": "（示意）推薦理由由後台填寫：為什麼這樣搭配、適合什麼樣的客戶、需要注意的風險。",
+      "origin": "12",
+      "mode": "std",
+      "targets": [
+        {
+          "fund": "03",
+          "amount": 10000,
+          "tp": 15
+        }
+      ]
     },
     {
-      "id": "p2", "type": "mother-child", "tag": "母子基金", "name": "（示意）債券打底、參與全球股市",
-      "mother": "10", "child": "23", "initial": 1000000, "per": 10000, "days": [6, 16], "tp": 20, "years": 5,
-      "reason": "（示意）推薦理由由後台填寫。"
+      "id": "p2",
+      "type": "mother-child",
+      "tag": "母子基金",
+      "name": "（示意）債券打底、參與全球股市",
+      "initial": 1000000,
+      "days": [
+        6,
+        16
+      ],
+      "years": 5,
+      "reason": "（示意）推薦理由由後台填寫。",
+      "origin": "10",
+      "mode": "std",
+      "targets": [
+        {
+          "fund": "23",
+          "amount": 10000,
+          "tp": 20
+        }
+      ]
     },
     {
-      "id": "p3", "type": "dca", "tag": "定期定額", "name": "（示意）台股高股息定期定額",
-      "fund": "122", "amount": 10000, "days": [6, 16, 26], "years": 2,
+      "id": "p3",
+      "type": "dca",
+      "tag": "定期定額",
+      "name": "（示意）台股高股息定期定額",
+      "fund": "122",
+      "amount": 10000,
+      "days": [
+        6,
+        16,
+        26
+      ],
+      "years": 2,
       "reason": "（示意）推薦理由由後台填寫。"
     }
   ]

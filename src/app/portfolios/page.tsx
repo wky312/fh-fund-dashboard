@@ -2,12 +2,12 @@ import Link from "next/link";
 import { PageHead } from "@/components/Card";
 import ContactCta from "@/components/ContactCta";
 import raw from "@/config/portfolios.json";
-import { loadAll, loadNav, marketFromDisk } from "@/lib/data";
+import { loadAll, marketFromDisk } from "@/lib/data";
 import { simulate } from "@/lib/engine/simulate";
 import { validate } from "@/lib/engine/validate";
 import { chgColor, fmt, fmtPct, ymd } from "@/lib/format";
-import { simulateMotherChild } from "@/lib/mother-child";
-import { calcHref, type Portfolio } from "@/lib/portfolios";
+import { alignLine, MODES, portfolioRun } from "@/lib/composite";
+import { calcHref, mcCfg, type Portfolio } from "@/lib/portfolios";
 import { KIND_LABEL } from "@/lib/types";
 
 export const metadata = { title: "推薦組合" };
@@ -34,7 +34,7 @@ export default function PortfoliosPage() {
   const { rows, latestAsof } = loadAll();
   const byId = new Map(rows.map((r) => [r.id, r]));
   const items = (raw.items as Portfolio[]).filter((p) =>
-    p.type === "dca" ? byId.has(p.fund) : byId.has(p.mother) && byId.has(p.child));
+    p.type === "dca" ? byId.has(p.fund) : byId.has(p.origin) && p.targets.every((t) => byId.has(t.fund)));
 
   return (
     <>
@@ -43,7 +43,6 @@ export default function PortfoliosPage() {
       <div className="grid gap-x-12 gap-y-12 [grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))]">
         {items.map((p) => {
           const last = latestAsof;
-          const start = addYears(last, -p.years);
           let summary: React.ReactNode = null;
           let funds: { id: string; role: string }[] = [];
           let params = "";
@@ -51,6 +50,7 @@ export default function PortfoliosPage() {
           if (p.type === "dca") {
             const mk = marketFromDisk([p.fund]);
             const fl = mk.firstIdx(p.fund);
+            const start = addYears(last, -p.years);
             const spec = { type: "dca" as const, id: "dca", start: [start, mk.fund(p.fund).inception, fl >= 0 ? mk.cal.d[fl] : ""].reduce((a, b) => (a > b ? a : b)),
               fund: p.fund, amount: p.amount, days: p.days, feePct: 0, double: null, stop: null };
             const end = byId.get(p.fund)!.m.asof;
@@ -73,26 +73,34 @@ export default function PortfoliosPage() {
               );
             }
           } else {
-            const r = simulateMotherChild(loadNav(p.mother), loadNav(p.child), { initial: p.initial, perTransfer: p.per, days: p.days, start, end: last, stopProfitPct: p.tp, feePct: 0 });
-            funds = [{ id: p.mother, role: `母基金・${KIND_LABEL[byId.get(p.mother)!.kind]}` }, { id: p.child, role: `子基金・${KIND_LABEL[byId.get(p.child)!.kind]}` }];
-            params = `單筆 ${money(p.initial)} 入母基金；每月 ${p.days.join("、")} 日各轉 ${money(p.per)} 入子基金；${p.tp == null ? "不停利" : `停利 ${p.tp}%`}`;
-            if (r) {
-              thumb = <Thumb a={r.total} b={r.motherOnly} bDash />;
+            const cfg = mcCfg(p);
+            const mk = marketFromDisk([cfg.origin, ...cfg.targets.map((t) => t.fund)]);
+            const run = portfolioRun(mk, cfg, p.years, last, (id) => byId.get(id)!.m.asof, validate);
+            const r = run?.res;
+            const st = run && r ? r.stats[run.spec.id] : null;
+            funds = [{ id: p.origin, role: `原始基金・${KIND_LABEL[byId.get(p.origin)!.kind]}` },
+              ...p.targets.map((t, i) => ({ id: t.fund, role: `標的 ${i + 1}・${KIND_LABEL[byId.get(t.fund)!.kind]}` }))];
+            const tpTxt = p.targets.map((t) => (t.tp == null ? "不停利" : `停利 ${t.tp}%`));
+            params = `單筆 ${money(p.initial)} 入原始基金；每月 ${p.days.join("、")} 日依「${MODES.find((m) => m.id === p.mode)!.label}」轉申購${p.targets.map((t, i) => `${byId.get(t.fund)!.short} ${money(t.amount)}（${tpTxt[i]}）`).join("、")}`;
+            if (run && r && st && r.txns.length) {
+              const origin = run.comps.find((c) => c.key === "origin")!;
+              thumb = <Thumb a={r.total} b={alignLine(r.x, origin)} bDash />;
+              const rows = [{ n: "複合投資法", s: st }, ...run.comps.filter((c) => c.key !== "noStop").map((c) => ({ n: c.label, s: c.stat }))];
               summary = (
                 <>
                   <table className="num w-full text-[12.5px]">
                     <thead><tr className="text-[11px] text-t3"><th className="py-1.5 text-left font-sans font-normal">策略</th><th className="py-1.5 text-right font-normal">報酬率</th><th className="py-1.5 text-right font-normal">最大回檔</th></tr></thead>
                     <tbody>
-                      {r.stats.filter((s) => s.key !== "noStop").map((s) => (
-                        <tr key={s.key} className="border-t border-line">
-                          <td className="py-2 font-sans text-[13px] text-t1">{s.label}</td>
-                          <td className="py-2 text-right" style={{ color: chgColor(s.ret) }}>{fmtPct(s.ret)}</td>
-                          <td className="py-2 text-right text-t2">{fmt(s.mdd, 1)}%</td>
+                      {rows.map((x) => (
+                        <tr key={x.n} className="border-t border-line">
+                          <td className="py-2 font-sans text-[13px] text-t1">{x.n}</td>
+                          <td className="py-2 text-right" style={{ color: chgColor(x.s.ret) }}>{fmtPct(x.s.ret)}</td>
+                          <td className="py-2 text-right text-t2">{fmt(x.s.mdd, 1)}%</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
-                  <p className="text-[11px] text-t3">回測 {ymd(r.first)} → {ymd(r.last)}{p.tp != null ? `，停利 ${r.stops.length} 次` : ""}（實線＝複合投資法、虛線＝母基金單筆）</p>
+                  <p className="text-[11px] text-t3">回測 {ymd(r.x[0])} → {ymd(r.x.at(-1))}{p.targets.some((t) => t.tp != null) ? `，停利 ${st.stops} 次` : ""}（實線＝複合投資法、虛線＝原始基金單筆）</p>
                 </>
               );
             }
@@ -122,7 +130,7 @@ export default function PortfoliosPage() {
           );
         })}
       </div>
-      <p className="mt-10 max-w-3xl text-[11px] leading-relaxed text-t3">以上為歷史淨值回測（還原淨值、未計手續費與稅負），僅供參考，不代表未來績效，也不構成投資建議。回測區間不同結果會有明顯差異，請於試算頁調整期間與條件後綜合判斷。</p>
+      <p className="mt-10 max-w-3xl text-[11px] leading-relaxed text-t3">以上為歷史淨值回測（實際單位淨值、依表單規則逐日模擬，未計手續費與稅負），僅供參考，不代表未來績效，也不構成投資建議。回測區間不同結果會有明顯差異，請於試算頁調整期間與條件後綜合判斷。</p>
     </>
   );
 }
