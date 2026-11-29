@@ -8,6 +8,8 @@ type FundSpec = {
   domestic?: boolean;
   twEqBal?: boolean;
   kind?: Kind;
+  distributing?: boolean;
+  inception?: string;
   dv?: Record<string, number>;
 };
 
@@ -24,8 +26,8 @@ export function mk(o: { days: string[]; funds: Record<string, FundSpec> }): Mark
       settleDays: s.settleDays ?? 3,
       domestic: s.domestic ?? true,
       twEqBal: s.twEqBal ?? false,
-      distributing: false,
-      inception: o.days[0],
+      distributing: s.distributing ?? false,
+      inception: s.inception ?? o.days[0],
     };
     navs[id] = { d: o.days.slice(0, s.n.length), n: s.n, i: s.n, dv: s.dv };
   }

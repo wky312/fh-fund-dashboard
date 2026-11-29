@@ -1,5 +1,6 @@
-import type { Contract } from "./contracts/lump";
+import { makeDca } from "./contracts/dca";
 import { makeLump } from "./contracts/lump";
+import type { Contract } from "./contracts/types";
 import { Ledger, type Txn } from "./ledger";
 import type { Market } from "./market";
 import { payDividends, settleDue } from "./orders";
@@ -19,10 +20,12 @@ export type SimResult = {
   events: Record<string, Record<string, string>>;
 };
 
-function makeContract(spec: ContractSpec, m: Market): Contract {
+function makeContract(spec: ContractSpec, m: Market, endIdx: number): Contract {
   switch (spec.type) {
     case "lump":
       return makeLump(spec, m);
+    case "dca":
+      return makeDca(spec, m, endIdx);
     default:
       throw new Error(`contract type not implemented: ${spec.type}`);
   }
@@ -33,7 +36,7 @@ const sum = (r: Record<string, number>) => Object.values(r).reduce((s, v) => s +
 export function simulate(specs: ContractSpec[], end: string, m: Market): SimResult {
   const cal = m.cal;
   const endIdx = cal.onOrBefore(end);
-  const contracts = specs.map((s) => makeContract(s, m));
+  const contracts = specs.map((s) => makeContract(s, m, endIdx));
   const live = contracts.filter((c) => c.startIdx >= 0 && c.startIdx <= endIdx);
   const L = new Ledger();
   const res: SimResult = {

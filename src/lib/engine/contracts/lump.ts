@@ -1,14 +1,7 @@
-import type { Ledger } from "../ledger";
 import type { Market } from "../market";
 import { buy } from "../orders";
 import type { LumpSpec } from "../specs";
-
-export type Contract = {
-  id: string;
-  startIdx: number;
-  step(L: Ledger, m: Market, k: number): void;
-  events: Record<string, string>;
-};
+import type { Contract } from "./types";
 
 export function makeLump(spec: LumpSpec, m: Market): Contract {
   const startIdx = m.cal.onOrAfter(spec.start);
