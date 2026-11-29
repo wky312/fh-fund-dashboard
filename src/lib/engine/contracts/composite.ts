@@ -4,7 +4,6 @@ import type { Market } from "../market";
 import { buy, redeemAll, switchOut } from "../orders";
 import { scheduleIdx } from "../calendar";
 import type { CompositeSpec, MonthlySpec } from "../specs";
-import { units } from "../round";
 import type { Contract } from "./types";
 
 type Rule = { mult: 1 | 2 | 3; disc: number };
@@ -45,7 +44,7 @@ export function makeComposite(
       if (k === startIdx) buy(L, mm, spec.id, spec.origin, k, spec.initial, spec.feePct / 100, "buy");
       if (days.has(k)) {
         const avail = L.pos(spec.id, spec.origin).units * mm.L(spec.origin, k);
-        if (avail <= 0) {
+        if (avail < 1) {
           events.exhaustedOn ??= mm.cal.d[k];
         } else {
           const plan = spec.targets.map((t) => {
@@ -69,7 +68,7 @@ export function makeComposite(
           redeemAll(L, mm, spec.id, t.fund, spec.origin, k, spec.stopFeePct / 100, "stop");
         }
       }
-      c.originIdle = units(L.pos(spec.id, spec.origin).units) <= 0;
+      c.originIdle = L.pos(spec.id, spec.origin).units * mm.P(spec.origin, k) < 1;
     },
   };
   return c;

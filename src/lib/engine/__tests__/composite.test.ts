@@ -89,3 +89,12 @@ test("validate composite", () => {
   expect(j(validate(base({ targets: [{ fund: "S", amount: 3000, tp: 0.5 }] }), m, "2025-01-12"))).toContain("停利點需至少為 1%");
   expect(validate(base({}), m, "2025-01-12")).toEqual([]);
 });
+
+test("尾數不足 1 元視為用罄：不產生碎屑轉換、originIdle 為真", () => {
+  // 價格 3：initial 1000 → 333.3 單位；每次轉 333 元 → 3 次後剩 0.3 單位（0.9 元）
+  const m = mk({ days, funds: { O: { ...O, n: Array(12).fill(3) }, S: stock(Array(12).fill(10)) } });
+  const spec = base({ initial: 1000, days: [3, 4, 5, 6], targets: [{ fund: "S", amount: 333, tp: null }] });
+  const r = simulate([spec], "2025-01-12", m);
+  expect(r.txns.filter((t) => t.tag === "switch")).toHaveLength(3);
+  expect(r.events.c.exhaustedOn).toBe("2025-01-06");
+});

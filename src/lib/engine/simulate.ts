@@ -1,6 +1,7 @@
 import { makeComposite } from "./contracts/composite";
 import { makeDca } from "./contracts/dca";
 import { makeLump } from "./contracts/lump";
+import { makeMonthly } from "./contracts/monthly";
 import type { Contract } from "./contracts/types";
 import { Ledger, type Txn } from "./ledger";
 import type { Market } from "./market";
@@ -29,8 +30,10 @@ function makeContract(spec: ContractSpec, m: Market, endIdx: number): Contract {
       return makeDca(spec, m, endIdx);
     case "composite":
       return makeComposite(spec, m, endIdx);
+    case "monthly":
+      return makeMonthly(spec, m, endIdx);
     default:
-      throw new Error(`contract type not implemented: ${spec.type}`);
+      throw new Error(`contract type not implemented: ${(spec as { type: string }).type}`);
   }
 }
 

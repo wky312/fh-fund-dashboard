@@ -82,11 +82,28 @@ function checkComposite(spec: CompositeSpec | MonthlySpec, m: Market, out: strin
   }
 }
 
+const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+
+function checkMonthly(spec: MonthlySpec, m: Market, out: string[]): void {
+  if (spec.payDay !== 1 && spec.payDay !== 15) out.push("每月領回日須為 1 日或 15 日");
+  const firstPayDate = `${spec.firstPay}-${String(spec.payDay).padStart(2, "0")}`;
+  if (firstPayDate < addDays(spec.start, 30)) out.push("首次領回日須為授權生效日起滿三十日後");
+  const { payAmount: a } = spec;
+  if (!Number.isFinite(a) || a < 1000 || a % 1000 !== 0) out.push("每月領回金額須為新臺幣千元的整數倍，且不得低於 1,000 元");
+  else if (a > spec.initial * 0.02) out.push("每月領回金額不得超過首次申購金額的 2%");
+  if (!isInt(spec.multiple) || spec.multiple < 2 || spec.multiple > 24) out.push("提撥倍數須為 2 倍至 24 倍的整數");
+  const startIdx = m.cal.onOrAfter(spec.start);
+  if (!info(m, "02") || startIdx < 0 || m.firstIdx("02") < 0 || m.firstIdx("02") > startIdx) {
+    out.push("貨幣市場基金於開始日尚無淨值，無法試算月月領");
+  }
+}
+
 /** 回傳錯誤訊息（空陣列＝通過）；訊息為繁體中文，可直接顯示。 */
 export function validate(spec: ContractSpec, m: Market, end: string): string[] {
   const out: string[] = [];
   checkDates(spec, m, end, out);
   if (spec.type === "dca") checkDca(spec, m, out);
   if (spec.type === "composite" || spec.type === "monthly") checkComposite(spec, m, out);
+  if (spec.type === "monthly") checkMonthly(spec, m, out);
   return out;
 }

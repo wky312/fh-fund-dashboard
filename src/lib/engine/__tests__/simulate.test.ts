@@ -38,7 +38,7 @@ test("起日晚於結束 → 不拋錯、全零", () => {
 });
 
 test("未實作的合約型別拋錯", () => {
-  expect(() => simulate([{ type: "monthly" } as never], days[5], m)).toThrow("contract type not implemented: monthly");
+  expect(() => simulate([{ type: "bogus" } as never], days[5], m)).toThrow("contract type not implemented: bogus");
 });
 
 test("結束日有在途：total 最後一點 = 持倉 + 在途；stats.value 同", () => {
