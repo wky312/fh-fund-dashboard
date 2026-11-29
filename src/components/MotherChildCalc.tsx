@@ -4,40 +4,35 @@ import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import Card, { CtaBanner, StatGrid } from "./Card";
 import ContactCta from "./ContactCta";
-import DayGrid, { parseDays } from "./DayGrid";
+import { parseDays } from "./DayGrid";
 import type { CalcFund } from "./DcaCalc";
 import PeriodPicker, { isDate } from "./PeriodPicker";
 import ResultChart from "./calc/ResultChart";
-import TargetRows from "./calc/TargetRows";
+import CompositeFields from "./calc/CompositeFields";
 import TxnTable from "./calc/TxnTable";
-import { addYears, alignLine, MODES, parseCompositeParams, resolveWindow, runComposite, startFloor, stopRecords, type CompositeCfg } from "@/lib/composite";
+import { addYears, alignLine, MODES, parseCompositeParams, resolveWindow, runComposite, specFromCfg, startFloor, stopRecords, type CompositeCfg } from "@/lib/composite";
 import { useMarket } from "@/lib/engine/load";
-import type { Target } from "@/lib/engine/specs";
 import { validate } from "@/lib/engine/validate";
 import { chgColor, fmt, fmtPct, ymd } from "@/lib/format";
-import { KIND_LABEL, type Kind } from "@/lib/types";
 
 const money = (v: number) => `NT$${fmt(v, 0)}`;
-const INITIALS = [500_000, 1_000_000, 2_000_000, 3_000_000];
 
 export default function MotherChildCalc({ origins, stocks, latestAsof }: { origins: CalcFund[]; stocks: CalcFund[]; latestAsof: string }) {
   const sp = useSearchParams();
   const meta = useMemo(() => Object.fromEntries([...origins, ...stocks].map((f) => [f.id, f])), [origins, stocks]);
   const parsed = useMemo(() => parseCompositeParams((k) => sp.get(k), (v) => parseDays(v, 31)), [sp]);
 
-  const [originId, setOriginId] = useState(() => origins.find((f) => f.id === parsed.cfg.origin)?.id ?? origins.find((f) => f.id === "12")?.id ?? origins[0].id);
-  const [initial, setInitial] = useState(parsed.cfg.initial);
-  const [days, setDays] = useState<number[]>(parsed.cfg.days);
-  const [mode, setMode] = useState<CompositeCfg["mode"]>(parsed.cfg.mode);
-  const [r, setR] = useState(parsed.cfg.r ?? -10);
-  const [feePct, setFeePct] = useState(parsed.cfg.feePct);
-  const [switchFeePct, setSwitchFeePct] = useState(parsed.cfg.switchFeePct);
-  const [stopFeePct, setStopFeePct] = useState(parsed.cfg.stopFeePct);
-  const [targets, setTargets] = useState<Target[]>(() => {
+  const [cfg, setCfg] = useState<CompositeCfg>(() => {
     const seen = new Set<string>();
     const ok = parsed.cfg.targets.filter((t) => stocks.some((f) => f.id === t.fund) && !seen.has(t.fund) && seen.add(t.fund));
-    return ok.length ? ok : [{ fund: stocks.find((f) => f.id === "03")?.id ?? stocks[0].id, amount: 10000, tp: 15 }];
+    return {
+      ...parsed.cfg,
+      origin: origins.find((f) => f.id === parsed.cfg.origin)?.id ?? origins.find((f) => f.id === "12")?.id ?? origins[0].id,
+      r: parsed.cfg.r ?? -10,
+      targets: ok.length ? ok : [{ fund: stocks.find((f) => f.id === "03")?.id ?? stocks[0].id, amount: 10000, tp: 15 }],
+    };
   });
+  const { origin: originId, initial, days, mode, targets } = cfg;
   const [start, setStart] = useState(() => addYears(latestAsof, -(parsed.years ?? 5)));
   const [end, setEnd] = useState(latestAsof);
   const [showCmp, setShowCmp] = useState<Record<string, boolean>>({ noStop: true, origin: true, first: true });
@@ -54,15 +49,10 @@ export default function MotherChildCalc({ origins, stocks, latestAsof }: { origi
     [market, ids, start, end, lastDate],
   );
 
-  const cfg: CompositeCfg = useMemo(() => ({
-    origin: originId, initial, days, mode, r: mode === "custom" ? r : undefined, feePct, switchFeePct, stopFeePct, targets,
-  }), [originId, initial, days, mode, r, feePct, switchFeePct, stopFeePct, targets]);
-
   const errors = useMemo(() => {
     if (!market) return [];
     if (!datesOk) return ["日期需填完整"];
-    return validate({ type: "composite", id: "composite", start: startEff, origin: cfg.origin, initial: cfg.initial, feePct: cfg.feePct, days: cfg.days,
-      mode: cfg.mode, r: cfg.r, switchFeePct: cfg.switchFeePct, stopFeePct: cfg.stopFeePct, targets: cfg.targets }, market, endEff);
+    return validate(specFromCfg(cfg, startEff), market, endEff);
   }, [market, cfg, startEff, endEff, datesOk]);
 
   const run = useMemo(() => (market && datesOk && !errors.length ? runComposite(market, cfg, startEff, endEff) : null), [market, cfg, startEff, endEff, errors, datesOk]);
@@ -80,9 +70,7 @@ export default function MotherChildCalc({ origins, stocks, latestAsof }: { origi
 
   const label = "flex flex-col gap-2 text-xs text-t3";
   const th = "py-2 text-right text-[11px] font-normal text-t3";
-  const originKinds = (["balanced", "combo", "bond"] as Kind[]).filter((k) => origins.some((f) => f.kind === k));
   const fundNames = Object.fromEntries([...origins, ...stocks].map((f) => [f.id, f]));
-  const perMonth = targets.reduce((s, t) => s + t.amount, 0) * days.length;
   const rows = run && st ? [{ n: "複合投資法", s: st }, ...run.comps.map((c) => ({ n: c.label, s: c.stat }))] : [];
   const modeInfo = MODES.find((m) => m.id === mode)!;
 
@@ -90,43 +78,8 @@ export default function MotherChildCalc({ origins, stocks, latestAsof }: { origi
     <div className="flex flex-wrap items-start gap-x-12 gap-y-10">
       <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-5 border-t-2 border-t1 pt-4 lg:sticky lg:top-4">
         <h2 className="serif text-[20px] font-bold">試算條件</h2>
-        <label className={label}>原始基金（母基金，先單筆投入；平衡型 / 組合型 / 債券型）
-          <select value={originId} onChange={(e) => { setOriginId(e.target.value); setTargets((ts) => ts.filter((t) => t.fund !== e.target.value)); }} className="inp">
-            {originKinds.map((k) => (
-              <optgroup key={k} label={KIND_LABEL[k]}>{origins.filter((f) => f.kind === k).map((f) => <option key={f.id} value={f.id}>{f.short}</option>)}</optgroup>
-            ))}
-          </select>
-        </label>
-        <div className={label}>原始基金首次申購金額（≥ 240,000）
-          <div className="chip-row">
-            {INITIALS.map((a) => <button key={a} type="button" aria-pressed={initial === a} onClick={() => setInitial(a)} className="chip num">{a / 10000} 萬</button>)}
-          </div>
-          <input type="number" min={240000} step={10000} value={initial} onChange={(e) => setInitial(Number(e.target.value))} className="inp num" aria-label="自訂首次申購金額" />
-        </div>
-        <label className={label}>原始基金申購手續費率（%，選填）
-          <input type="number" min={0} max={5} step={0.1} value={feePct} onChange={(e) => setFeePct(Number(e.target.value))} className="inp num" />
-        </label>
-        <TargetRows targets={targets} onChange={setTargets} exclude={originId} options={stocks} />
-        <DayGrid max={31} label="約定轉申購日（可複選，遇非營業日順延至下一個營業日）" days={days} onChange={setDays}
-          footer={<>每月 {days.length} 次，標準型每月約自原始基金轉出 {money(perMonth)}，約 {fmt(initial / Math.max(perMonth, 1), 1)} 個月轉完。29–31 日在沒有該日的月份會略過。</>} />
-        <div className={label}>扣款型態
-          <div className="chip-row">
-            {MODES.map((m) => <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => setMode(m.id)} className="chip">{m.label}</button>)}
-          </div>
-          <span className="text-[11px] text-t3">{modeInfo.desc}</span>
-          {mode === "custom" && (
-            <label className={label}>標的淨值較平均成本跌幅達（%，須為不高於 -5 的整數）
-              <input type="number" max={-5} step={1} value={r} onChange={(e) => setR(Number(e.target.value))} className="inp num" />
-            </label>
-          )}
-        </div>
-        <PeriodPicker start={start} end={end} onStart={setStart} onEnd={setEnd} firstDate={floor} lastDate={lastDate} defaultEnd={latestAsof} />
-        <label className={label}>約定轉申購手續費率（%，選填）
-          <input type="number" min={0} max={5} step={0.1} value={switchFeePct} onChange={(e) => setSwitchFeePct(Number(e.target.value))} className="inp num" />
-        </label>
-        <label className={label}>停利轉申購手續費率（%，選填）
-          <input type="number" min={0} max={5} step={0.1} value={stopFeePct} onChange={(e) => setStopFeePct(Number(e.target.value))} className="inp num" />
-        </label>
+        <CompositeFields cfg={cfg} onChange={(p) => setCfg((c) => ({ ...c, ...p }))} origins={origins} stocks={stocks}
+          afterMode={<PeriodPicker start={start} end={end} onStart={setStart} onEnd={setEnd} firstDate={floor} lastDate={lastDate} defaultEnd={latestAsof} />} />
         <div className={label}>圖表對照線
           {([["noStop", "同樣轉入、不停利"], ["origin", "原始基金單筆持有"], ["first", "第一檔標的單筆持有"]] as const).map(([k, n]) => (
             <label key={k} className="flex cursor-pointer items-center gap-2 text-xs text-t2">

@@ -4,9 +4,10 @@ import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import Card, { CtaBanner, StatGrid } from "./Card";
 import ContactCta from "./ContactCta";
-import DayGrid, { parseDays } from "./DayGrid";
+import { parseDays } from "./DayGrid";
 import PeriodPicker, { addYears, isDate } from "./PeriodPicker";
 import ResultChart from "./calc/ResultChart";
+import DcaFields, { unit, type DcaForm } from "./calc/DcaFields";
 import TxnTable from "./calc/TxnTable";
 import { useMarket } from "@/lib/engine/load";
 import type { FundMetaLite } from "@/lib/engine/market";
@@ -14,12 +15,10 @@ import { simulate } from "@/lib/engine/simulate";
 import type { DcaSpec, LumpSpec } from "@/lib/engine/specs";
 import { validate } from "@/lib/engine/validate";
 import { chgColor, fmt, fmtPct, ymd } from "@/lib/format";
-import { KIND_LABEL, type Kind } from "@/lib/types";
 
 /** server 傳來的基金：引擎需要的欄位＋簡稱＋該基金最新淨值日 */
 export type CalcFund = FundMetaLite & { short: string; asof: string };
 
-const unit = (ccy: string | null) => (!ccy || ccy === "新臺幣" ? "NT$" : ccy === "美元" ? "US$" : ccy === "人民幣" ? "CN¥" : ccy === "南非幣" ? "ZAR " : "");
 const money = (v: number, u: string) => `${u}${fmt(v, 0)}`;
 const isTwd = (f: CalcFund) => !f.ccy || f.ccy === "新臺幣";
 const numParam = (v: string | null, d: number) => (v != null && v !== "" && Number.isFinite(Number(v)) ? Number(v) : d);
@@ -32,26 +31,23 @@ export default function DcaCalc({ funds, latestAsof }: { funds: CalcFund[]; late
   const meta = useMemo(() => Object.fromEntries(funds.map((f) => [f.id, f])), [funds]);
 
   const initial = dcaFunds.find((f) => f.id === sp.get("fund"))?.id ?? dcaFunds.find((f) => f.id === "03")?.id ?? dcaFunds[0].id;
-  const [fundId, setFundId] = useState(initial);
-  const [amount, setAmount] = useState(() => numParam(sp.get("amount"), 10000));
-  const [days, setDays] = useState<number[]>(() => parseDays(sp.get("days"), 31) ?? [6]);
-  const [feePct, setFeePct] = useState(() => numParam(sp.get("fee"), 0));
-  const [dblOn, setDblOn] = useState(() => sp.get("dbl") != null);
-  const [dblR, setDblR] = useState(() => numParam(sp.get("dbl"), -10));
-  const [stopOn, setStopOn] = useState(() => sp.get("tp") != null);
-  const [tp, setTp] = useState(() => numParam(sp.get("tp"), 20));
-  const [to, setTo] = useState(() => stopFunds.find((f) => f.id === sp.get("to"))?.id ?? stopFunds[0]?.id ?? "");
-  const [toFee, setToFee] = useState(() => numParam(sp.get("tofee"), 0));
+  const [form, setForm] = useState<DcaForm>(() => ({
+    fund: initial, amount: numParam(sp.get("amount"), 10000), days: parseDays(sp.get("days"), 31) ?? [6], feePct: numParam(sp.get("fee"), 0),
+    double: sp.get("dbl") != null ? { r: numParam(sp.get("dbl"), -10) } : null,
+    stop: sp.get("tp") != null
+      ? { tp: numParam(sp.get("tp"), 20), to: stopFunds.find((f) => f.id === sp.get("to"))?.id ?? stopFunds[0]?.id ?? "", feePct: numParam(sp.get("tofee"), 0) }
+      : null,
+  }));
+  const { fund: fundId, amount, days, feePct } = form;
   const [start, setStart] = useState(() => addYears(latestAsof, -(Number(sp.get("years")) || 5)));
   const [end, setEnd] = useState(latestAsof);
   const [showLump, setShowLump] = useState(true);
 
-  const stopTo = stopOn ? to : null;
+  const stopTo = form.stop ? form.stop.to : null;
   const { market, error } = useMarket(stopTo ? [fundId, stopTo] : [fundId], meta);
 
   const fund = meta[fundId];
   const u = unit(fund.ccy);
-  const kinds = (["stock", "balanced"] as Kind[]).filter((k) => dcaFunds.some((f) => f.kind === k));
   const lastDate = fund.asof;
   // 日期欄位保留使用者輸入的原始值（逐段輸入時才不會被重設）；只有「計算」時才夾到資料範圍
   const datesOk = isDate(start) && isDate(end);
@@ -71,9 +67,8 @@ export default function DcaCalc({ funds, latestAsof }: { funds: CalcFund[]; late
 
   const spec: DcaSpec = useMemo(() => ({
     type: "dca", id: "dca", start: startEff, fund: fundId, amount, days, feePct,
-    double: dblOn ? { r: dblR } : null,
-    stop: stopTo ? { tp, to: stopTo, feePct: toFee } : null,
-  }), [startEff, fundId, amount, days, feePct, dblOn, dblR, stopTo, tp, toFee]);
+    double: form.double, stop: form.stop,
+  }), [startEff, fundId, amount, days, feePct, form.double, form.stop]);
 
   const errors = useMemo(() => {
     if (!market) return [];
@@ -111,8 +106,6 @@ export default function DcaCalc({ funds, latestAsof }: { funds: CalcFund[]; late
     return out;
   }, [market, res, floor, endEff, spec]);
 
-  const label = "flex flex-col gap-2 text-xs text-t3";
-  const AMOUNTS = [3000, 5000, 10000, 20000];
   const th = "py-2 text-right text-[11px] font-normal text-t3";
   const st = res?.stats.dca;
   const lst = lump?.stats.lump;
@@ -123,59 +116,8 @@ export default function DcaCalc({ funds, latestAsof }: { funds: CalcFund[]; late
     <div className="flex flex-wrap items-start gap-x-12 gap-y-10">
       <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-5 border-t-2 border-t1 pt-4 lg:sticky lg:top-4">
         <h2 className="serif text-[20px] font-bold">試算條件</h2>
-        <label className={label}>基金
-          <select value={fundId} onChange={(e) => setFundId(e.target.value)} className="inp">
-            {kinds.map((k) => (
-              <optgroup key={k} label={KIND_LABEL[k]}>
-                {dcaFunds.filter((f) => f.kind === k).map((f) => <option key={f.id} value={f.id}>{f.short}{f.ccy && f.ccy !== "新臺幣" ? `（${f.ccy}）` : ""}</option>)}
-              </optgroup>
-            ))}
-          </select>
-        </label>
-        <div className={label}>每次扣款金額（{u.trim() || fund.ccy}）
-          <div className="chip-row">
-            {AMOUNTS.map((a) => <button key={a} type="button" aria-pressed={amount === a} onClick={() => setAmount(a)} className="chip num">{fmt(a, 0)}</button>)}
-          </div>
-          <input type="number" min={3000} step={1000} value={amount} onChange={(e) => setAmount(Number(e.target.value))} className="inp num" aria-label="自訂扣款金額" />
-        </div>
-        <DayGrid max={31} label="每月扣款日（可複選，遇非營業日順延至下一個營業日）" days={days} onChange={setDays}
-          footer={<>每月 {days.length} 次（{days.join("、")} 日），每月共投入 {money(amount * days.length, u)}。29–31 日在沒有該日的月份會略過該次扣款。</>} />
-        <PeriodPicker start={start} end={end} onStart={setStart} onEnd={setEnd} firstDate={floor} lastDate={lastDate} defaultEnd={latestAsof} />
-        <label className={label}>申購手續費率（%，選填）
-          <input type="number" min={0} max={5} step={0.1} value={feePct} onChange={(e) => setFeePct(Number(e.target.value))} className="inp num" />
-        </label>
-
-        <div className={label}>
-          <label className="flex cursor-pointer items-center gap-2 text-xs text-t2">
-            <input type="checkbox" className="sq" checked={dblOn} onChange={(e) => setDblOn(e.target.checked)} /> 加倍扣款（下跌時加碼）
-          </label>
-          {dblOn && (
-            <label className={label}>前一營業日淨值較平均成本跌幅達（%，須為不高於 -5 的整數）
-              <input type="number" max={-5} step={1} value={dblR} onChange={(e) => setDblR(Number(e.target.value))} className="inp num" />
-            </label>
-          )}
-        </div>
-
-        <div className={label}>
-          <label className="flex cursor-pointer items-center gap-2 text-xs text-t2">
-            <input type="checkbox" className="sq" checked={stopOn} disabled={!stopFunds.length} onChange={(e) => setStopOn(e.target.checked)} /> 停利（達標全數贖回轉申購他基金）
-          </label>
-          {stopOn && (
-            <>
-              <label className={label}>停利點（%，不低於 5 的整數）
-                <input type="number" min={5} step={1} value={tp} onChange={(e) => setTp(Number(e.target.value))} className="inp num" />
-              </label>
-              <label className={label}>停利轉申購基金
-                <select value={to} onChange={(e) => setTo(e.target.value)} className="inp">
-                  {stopFunds.filter((f) => f.id !== fundId).map((f) => <option key={f.id} value={f.id}>{f.short}（{KIND_LABEL[f.kind]}）</option>)}
-                </select>
-              </label>
-              <label className={label}>轉申購手續費率（%）
-                <input type="number" min={0} max={5} step={0.1} value={toFee} onChange={(e) => setToFee(Number(e.target.value))} className="inp num" />
-              </label>
-            </>
-          )}
-        </div>
+        <DcaFields value={form} onChange={(p) => setForm((f) => ({ ...f, ...p }))} dcaFunds={dcaFunds} stopFunds={stopFunds} fund={fund}
+          afterDays={<PeriodPicker start={start} end={end} onStart={setStart} onEnd={setEnd} firstDate={floor} lastDate={lastDate} defaultEnd={latestAsof} />} />
 
         <label className="flex cursor-pointer items-center gap-2 text-xs text-t2">
           <input type="checkbox" className="sq" checked={showLump} onChange={(e) => setShowLump(e.target.checked)} /> 圖表顯示「單筆一次投入」比較
