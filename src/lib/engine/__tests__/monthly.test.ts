@@ -86,7 +86,7 @@ test("simulate 以 monthly 跑通且不再拋 not implemented", () => {
 // ---- validate ----
 const vm = mk({ days, funds: { ...funds(1), "02": flat("money", 1) } });
 const has = (msgs: string[], frag: string) => msgs.some((s) => s.includes(frag));
-const v = (o: Partial<MonthlySpec>) => validate(base(o), vm, "2025-07-31");
+const v = (o: Partial<MonthlySpec>) => validate(base({ days: [1], ...o }), vm, "2025-07-31");
 
 test("validate monthly：合法通過", () => {
   expect(v({})).toEqual([]);
@@ -102,4 +102,28 @@ test("validate monthly：領回金額 / 倍數 / 日期 / 領回日 / 貨幣基�
   const noMoney = mk({ days, funds: { O: flat("balanced", 1), S: flat("stock", 1) } });
   expect(has(validate(base(), noMoney, "2025-07-31"), "貨幣市場基金")).toBe(true);
   expect(has(v({ initial: 100000 }), "240,000")).toBe(true);
+});
+
+test("validate monthly：轉申購日與手續費界線", () => {
+  expect(has(v({ days: [] }), "請至少選擇")).toBe(true);
+  expect(has(v({ days: [0] }), "1 至 31")).toBe(true);
+  expect(has(v({ switchFeePct: 6 }), "手續費率需介於 0% 至 5%")).toBe(true);
+});
+
+test("月月領 mdd：持平淨值穩定領回時 mdd≈0（以市值＋累計領回計）", () => {
+  const m = mk({ days, funds: funds(1) });
+  const r = simulate([base()], "2025-07-31", m);
+  expect(r.stats.c.received).toBeGreaterThan(0);
+  expect(r.stats.c.mdd).toBeLessThan(0.5);
+  expect(r.stats.all.mdd).toBeLessThan(0.5);
+});
+
+test("depletedOn：原始基金崩跌後僅剩不足一次領回的專戶餘額，領回失敗時標記", () => {
+  const crash = Array.from({ length: days.length }, (_, i) => (i < 40 ? 10 : 0.1));
+  const m = mk({ days, funds: { ...funds(1), O: { ...flat("balanced", 1), n: crash } } });
+  const r = simulate([base({ initial: 240000, payAmount: 4000, multiple: 2 })], "2025-07-31", m);
+  expect(r.txns.some((t) => t.tag === "payout" && t.amount === 0)).toBe(true);
+  expect(r.events.c.depletedOn).toBeDefined();
+  const ok = simulate([base()], "2025-07-31", mk({ days, funds: funds(1) }));
+  expect(ok.events.c.depletedOn).toBeUndefined();
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import Card, { CtaBanner, StatGrid } from "./Card";
 import ContactCta from "./ContactCta";
 import { parseDays } from "./DayGrid";
@@ -9,7 +9,7 @@ import type { CalcFund } from "./DcaCalc";
 import PeriodPicker, { isDate } from "./PeriodPicker";
 import ResultChart from "./calc/ResultChart";
 import CompositeFields from "./calc/CompositeFields";
-import TxnTable from "./calc/TxnTable";
+import TxnDetails from "./calc/TxnDetails";
 import { addYears, alignLine, MODES, parseCompositeParams, resolveWindow, runComposite, specFromCfg, startFloor, stopRecords, type CompositeCfg } from "@/lib/composite";
 import { useMarket } from "@/lib/engine/load";
 import { validate } from "@/lib/engine/validate";
@@ -49,13 +49,18 @@ export default function MotherChildCalc({ origins, stocks, latestAsof }: { origi
     [market, ids, start, end, lastDate],
   );
 
+  // 試算輸入延後一拍：連續輸入時先保持畫面順暢，再重算
+  const dIn = useDeferredValue(useMemo(() => ({ cfg, startEff, endEff }), [cfg, startEff, endEff]));
   const errors = useMemo(() => {
     if (!market) return [];
     if (!datesOk) return ["日期需填完整"];
-    return validate(specFromCfg(cfg, startEff), market, endEff);
-  }, [market, cfg, startEff, endEff, datesOk]);
+    return validate(specFromCfg(dIn.cfg, dIn.startEff), market, dIn.endEff);
+  }, [market, dIn, datesOk]);
 
-  const run = useMemo(() => (market && datesOk && !errors.length ? runComposite(market, cfg, startEff, endEff) : null), [market, cfg, startEff, endEff, errors, datesOk]);
+  const run = useMemo(() => {
+    if (!market || !datesOk || errors.length) return null;
+    try { return runComposite(market, dIn.cfg, dIn.startEff, dIn.endEff); } catch { return null; }
+  }, [market, dIn, errors, datesOk]);
   const res = run?.res;
   const st = res ? res.stats[run!.spec.id] : null;
   const stops = useMemo(() => (res ? stopRecords(res.txns, originId) : []), [res, originId]);
@@ -107,7 +112,7 @@ export default function MotherChildCalc({ origins, stocks, latestAsof }: { origi
               {targets.map((t) => `${meta[t.fund].short}（每次約當 ${money(t.amount)}${t.tp == null ? "，不停利" : `，停利 ${t.tp}%`}）`).join("、")}，共轉換 {nSwitch} 筆。
               截至 {ymd(res.x.at(-1))} 總資產 <b className="text-t1">{money(st.value)}</b>，報酬率 <b style={{ color: chgColor(st.ret) }}>{fmtPct(st.ret)}</b>
               {hasStop && <>，期間停利 <b className="text-t1">{st.stops}</b> 次</>}。
-              {exhaustedOn && <span className="text-accent"> 原始基金於 {ymd(exhaustedOn)} 起已無可轉換的價值（用罄）。</span>}
+              {exhaustedOn && <span className="text-accent"> 原始基金自 {ymd(exhaustedOn)} 起首次不足以支應約定轉申購（之後依剩餘價值比例轉出；停利資金回流後恢復）。</span>}
             </p>
             <StatGrid items={[
               { k: "累積投入", v: money(st.invested) },
@@ -175,10 +180,7 @@ export default function MotherChildCalc({ origins, stocks, latestAsof }: { origi
               </Card>
             )}
 
-            <details className="border-y border-line py-3 text-xs text-t2">
-              <summary className="cursor-pointer select-none text-[13px] font-medium text-t1">交易明細（{res.txns.length} 筆）＋</summary>
-              <div className="mt-3"><TxnTable txns={res.txns} funds={fundNames} cal={market?.cal} /></div>
-            </details>
+            <TxnDetails title={`交易明細（${res.txns.length} 筆）`} txns={res.txns} funds={fundNames} cal={market?.cal} />
 
             <CtaBanner text="想了解適合你的母子基金搭配與停利設定？">
               <ContactCta label="聯絡我，一起規劃" className="btn btn-primary" />
@@ -188,10 +190,10 @@ export default function MotherChildCalc({ origins, stocks, latestAsof }: { origi
 
         <div className="flex flex-col gap-1.5 text-[11px] leading-relaxed text-t3">
           <b className="text-t2">試算規則說明</b>
-          <p>・期初單筆申購原始基金；約定日（遇非營業日順延，同月兩日順延到同一天各轉一次；29–31 日於沒有該日的月份略過）自原始基金轉換申購各標的。</p>
+          <p>・期初單筆申購原始基金；約定日（遇非營業日順延，連續多個約定日皆遇非營業日時，只遞延一筆到次一營業日（同一營業日不會有多筆）；29–31 日於沒有該日的月份略過）自原始基金轉換申購各標的。</p>
           <p>・扣款型態：標準＝固定金額；加強＝標的淨值低於平均成本轉入 2 倍、手續費 8 折；積極＝低於平均成本 2 倍（8 折）、低於 8 成 3 倍（6 折）；自訂＝淨值較平均成本跌幅達門檻轉入 2 倍（8 折）。尚無持倉時一律 1 倍。</p>
           <p>・停利回流：各標的以目前淨值相對平均成本計算，達停利點即全數贖回，價款轉回原始基金（手續費率另計），該標的成本重新起算，授權繼續。</p>
-          <p>・原始基金可轉換價值不足時，依各標的需求比例分配剩餘；用罄後不再轉換。在途中尚未入帳的單位不可再贖回。</p>
+          <p>・原始基金可轉換價值不足時，依各標的需求比例分配剩餘價值；待標的停利價款回流原始基金後，轉申購即恢復。在途中尚未入帳的單位不可再贖回。</p>
           <p>・T+N 在途：贖回款項依基金交割天數於 T+N 營業日入帳後才轉申購，期間資金以「在途資金」計入資產；國內股票型與國內平衡型互轉以次一營業日淨值計價。</p>
           <p>・價格採實際單位淨值（非還原淨值）；配息以現金發放，單位數不變，領回金額計入報酬與年化報酬（XIRR）。申購單位數與金額依規定進位，未計匯率、稅負與其他費用。</p>
           <p>・回測結果僅為歷史模擬，不代表未來績效，也不構成投資建議。</p>

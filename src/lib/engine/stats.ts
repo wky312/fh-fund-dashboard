@@ -17,7 +17,7 @@ export function xirr(cfs: { date: string; v: number }[]): number | null {
   return (lo + hi) / 2;
 }
 
-/** 最大回撤（百分比，正數；20 代表自高點回落 20%）。 */
+/** 最大回撤（百分比，正數；20 代表自高點回落 20%）。傳入序列應為「市值＋累計已領回」，避免月月領的正常領回被當成虧損。 */
 export function maxDrawdown(v: number[]): number {
   let peak = 0;
   let mdd = 0;

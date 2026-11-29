@@ -10,6 +10,8 @@ function info(m: Market, id: string): FundInfo | null {
 }
 
 const isInt = (x: number) => Number.isInteger(x);
+const badFee = (x: number) => !Number.isFinite(x) || x < 0 || x > 5;
+const FEE_MSG = "手續費率需介於 0% 至 5%";
 
 /** 各類型涉及的基金（用於成立日檢查）。 */
 function relatedFunds(spec: ContractSpec): string[] {
@@ -41,7 +43,8 @@ function checkDates(spec: ContractSpec, m: Market, end: string, out: string[]): 
 
 function checkDca(spec: DcaSpec, m: Market, out: string[]): void {
   const f = info(m, spec.fund);
-  if (!f || (f.kind !== "stock" && f.kind !== "balanced")) out.push("此基金不提供定時定額試算");
+  if (!f || (f.kind !== "stock" && f.kind !== "balanced") || f.ccy !== "新臺幣") out.push("此基金不提供定時定額試算");
+  if (badFee(spec.feePct)) out.push(FEE_MSG);
   if (!Number.isFinite(spec.amount) || spec.amount < 3000) out.push("每次扣款金額不得低於新臺幣 3,000 元");
   else if (spec.amount % 1000 !== 0) out.push("每次扣款金額須為新臺幣千元的整數倍");
   if (!spec.days.length) out.push("請至少選擇一個每月扣款日");
@@ -52,6 +55,7 @@ function checkDca(spec: DcaSpec, m: Market, out: string[]): void {
   if (spec.stop) {
     const { tp, to } = spec.stop;
     if (!isInt(tp) || tp < 5) out.push("停利點須為不低於 5% 的整數");
+    if (badFee(spec.stop.feePct)) out.push(FEE_MSG);
     if (to === spec.fund) out.push("停利轉申購基金不得與扣款基金相同");
     const t = info(m, to);
     if (!t) out.push("停利轉申購基金不存在");
@@ -67,6 +71,9 @@ function checkComposite(spec: CompositeSpec | MonthlySpec, m: Market, out: strin
   const o = info(m, spec.origin);
   if (!o || !["balanced", "combo", "bond"].includes(o.kind) || o.ccy !== "新臺幣") out.push("此基金不提供複合投資法試算");
   if (!Number.isFinite(spec.initial) || spec.initial < 240000) out.push("原始基金首次申購金額不得低於新臺幣 240,000 元");
+  if (!spec.days.length) out.push("請至少選擇一個每月轉申購日");
+  else if (spec.days.some((d) => !isInt(d) || d < 1 || d > 31)) out.push("每月轉申購日須為 1 至 31 的整數");
+  if (badFee(spec.feePct) || badFee(spec.switchFeePct) || badFee(spec.stopFeePct)) out.push(FEE_MSG);
   const ts = spec.targets;
   if (ts.length < 1 || ts.length > 5) out.push("轉申購標的須為一至五檔");
   if (new Set(ts.map((t) => t.fund)).size !== ts.length) out.push("轉申購標的不得重複");

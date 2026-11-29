@@ -49,7 +49,9 @@ export function simulate(specs: ContractSpec[], end: string, m: Market): SimResu
     x: [], total: [], inTransit: [], invested: [], received: [],
     byContract: {}, byFund: {}, txns: L.txns, stats: {}, events: {},
   };
+  const recBy: Record<string, number[]> = {};
   for (const c of contracts) {
+    recBy[c.id] = [];
     res.byContract[c.id] = [];
     res.events[c.id] = c.events;
   }
@@ -85,6 +87,7 @@ export function simulate(specs: ContractSpec[], end: string, m: Market): SimResu
       transit += t;
       const v = (perC[c.id] ?? 0) + t;
       res.byContract[c.id].push(v);
+      recBy[c.id].push(L.received[c.id] ?? 0);
       total += v;
     }
     for (const f of fundIds) (res.byFund[f] ??= Array(res.x.length).fill(0)).push(perF[f] ?? 0);
@@ -120,12 +123,12 @@ export function simulate(specs: ContractSpec[], end: string, m: Market): SimResu
     allRec += rec;
     res.stats[c.id] = makeStats({
       invested: inv, value: line[line.length - 1], received: rec, cashflows: cfs, endDate,
-      line: line.slice(c.startIdx - start), stops: stopsOf(new Set([c.id])),
+      line: line.slice(c.startIdx - start).map((v, i) => v + recBy[c.id][c.startIdx - start + i]), stops: stopsOf(new Set([c.id])),
     });
   }
   res.stats.all = makeStats({
     invested: allInv, value: res.total[res.total.length - 1], received: allRec, cashflows: allCfs, endDate,
-    line: res.total, stops: stopsOf(new Set(contracts.map((c) => c.id))),
+    line: res.total.map((v, i) => v + res.received[i]), stops: stopsOf(new Set(contracts.map((c) => c.id))),
   });
   return res;
 }

@@ -1,14 +1,14 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import Card, { CtaBanner, StatGrid } from "./Card";
 import ContactCta from "./ContactCta";
 import { parseDays } from "./DayGrid";
 import PeriodPicker, { addYears, isDate } from "./PeriodPicker";
 import ResultChart from "./calc/ResultChart";
 import DcaFields, { unit, type DcaForm } from "./calc/DcaFields";
-import TxnTable from "./calc/TxnTable";
+import TxnDetails from "./calc/TxnDetails";
 import { useMarket } from "@/lib/engine/load";
 import type { FundMetaLite } from "@/lib/engine/market";
 import { simulate } from "@/lib/engine/simulate";
@@ -25,7 +25,7 @@ const numParam = (v: string | null, d: number) => (v != null && v !== "" && Numb
 
 export default function DcaCalc({ funds, latestAsof }: { funds: CalcFund[]; latestAsof: string }) {
   const sp = useSearchParams();
-  const dcaFunds = useMemo(() => funds.filter((f) => f.kind === "stock" || f.kind === "balanced"), [funds]);
+  const dcaFunds = useMemo(() => funds.filter((f) => (f.kind === "stock" || f.kind === "balanced") && isTwd(f)), [funds]);
   // 停利轉申購基金：非股票型、非可分配收益型、新臺幣、有交割天數（server 已排除 ETF）
   const stopFunds = useMemo(() => funds.filter((f) => f.kind !== "stock" && !f.distributing && isTwd(f) && f.settle_days != null), [funds]);
   const meta = useMemo(() => Object.fromEntries(funds.map((f) => [f.id, f])), [funds]);
@@ -70,21 +70,28 @@ export default function DcaCalc({ funds, latestAsof }: { funds: CalcFund[]; late
     double: form.double, stop: form.stop,
   }), [startEff, fundId, amount, days, feePct, form.double, form.stop]);
 
+  // 試算輸入延後一拍：連續輸入時先保持畫面順暢，再重算
+  const dIn = useDeferredValue(useMemo(() => ({ spec, endEff }), [spec, endEff]));
+  const dSpec = dIn.spec;
+  const dEnd = dIn.endEff;
   const errors = useMemo(() => {
     if (!market) return [];
     if (!datesOk) return ["日期需填完整"];
-    return validate(spec, market, endEff);
-  }, [market, spec, endEff, datesOk]);
+    return validate(dSpec, market, dEnd);
+  }, [market, dSpec, dEnd, datesOk]);
 
-  const res = useMemo(() => (market && datesOk && !errors.length ? simulate([spec], endEff, market) : null), [market, spec, endEff, errors, datesOk]);
+  const res = useMemo(() => {
+    if (!market || !datesOk || errors.length) return null;
+    try { return simulate([dSpec], dEnd, market); } catch { return null; }
+  }, [market, dSpec, dEnd, errors, datesOk]);
   const debits = useMemo(() => res?.txns.filter((t) => t.tag === "debit" || t.tag === "debit2x") ?? [], [res]);
 
   // 單筆比較：首次扣款日一次投入「各次申購金額（不含手續費）」總和，同手續費率
   const lump = useMemo(() => {
     if (!market || !debits.length) return null;
-    const ls: LumpSpec = { type: "lump", id: "lump", start: debits[0].date, fund: fundId, amount: debits.reduce((s, t) => s + t.amount, 0), feePct };
-    return simulate([ls], endEff, market);
-  }, [market, debits, fundId, feePct, endEff]);
+    const ls: LumpSpec = { type: "lump", id: "lump", start: debits[0].date, fund: dSpec.fund, amount: debits.reduce((s, t) => s + t.amount, 0), feePct: dSpec.feePct };
+    return simulate([ls], dEnd, market);
+  }, [market, debits, dSpec, dEnd]);
   const lumpLine = useMemo(() => {
     if (!res || !lump) return null;
     const m = new Map(lump.x.map((d, i) => [d, lump.total[i]]));
@@ -94,17 +101,17 @@ export default function DcaCalc({ funds, latestAsof }: { funds: CalcFund[]; late
   // 各年度 1/1 起扣到結束日：只跑基金有資料的年份
   const byYear = useMemo(() => {
     if (!market || !res || !floor) return [];
-    const endY = Number(endEff.slice(0, 4));
+    const endY = Number(dEnd.slice(0, 4));
     const out: { y: number; n: number; invested: number; value: number; ret: number; irr: number | null }[] = [];
     for (let y = endY - 1; y >= endY - 10; y--) {
       if (floor > `${y}-02-20`) continue;
       const s = `${y}-01-01` < floor ? floor : `${y}-01-01`;
-      const r = simulate([{ ...spec, start: s }], endEff, market);
+      const r = simulate([{ ...dSpec, start: s }], dEnd, market);
       const st = r.stats.dca;
       if (st.invested > 0) out.push({ y, n: r.txns.filter((t) => t.tag === "debit" || t.tag === "debit2x").length, invested: st.invested, value: st.value, ret: st.ret, irr: st.irr });
     }
     return out;
-  }, [market, res, floor, endEff, spec]);
+  }, [market, res, floor, dEnd, dSpec]);
 
   const th = "py-2 text-right text-[11px] font-normal text-t3";
   const st = res?.stats.dca;
@@ -181,7 +188,7 @@ export default function DcaCalc({ funds, latestAsof }: { funds: CalcFund[]; late
             )}
 
             {byYear.length > 0 && (
-              <Card title="不同起始年份的結果" sub={`每年 1 月起開始扣款，皆算到 ${ymd(endEff)}（同樣金額、扣款日與條件；僅列基金已有資料的年份）`}>
+              <Card title="不同起始年份的結果" sub={`每年 1 月起開始扣款，皆算到 ${ymd(dEnd)}（同樣金額、扣款日與條件；僅列基金已有資料的年份）`}>
                 <div className="overflow-x-auto">
                   <table className="num w-full whitespace-nowrap text-[12.5px]">
                     <thead><tr className="border-b border-t1">
@@ -203,10 +210,7 @@ export default function DcaCalc({ funds, latestAsof }: { funds: CalcFund[]; late
               </Card>
             )}
 
-            <details className="border-y border-line py-3 text-xs text-t2">
-              <summary className="cursor-pointer select-none text-[13px] font-medium text-t1">交易明細（{res.txns.length} 筆）＋</summary>
-              <div className="mt-3"><TxnTable txns={res.txns} funds={fundNames} cal={market?.cal} /></div>
-            </details>
+            <TxnDetails title={`交易明細（${res.txns.length} 筆）`} txns={res.txns} funds={fundNames} cal={market?.cal} />
 
             <CtaBanner text="想了解適合你的投入金額與基金組合？">
               <ContactCta label="聯絡我，一起規劃" className="btn btn-primary" />
@@ -216,8 +220,8 @@ export default function DcaCalc({ funds, latestAsof }: { funds: CalcFund[]; late
 
         <div className="flex flex-col gap-1.5 text-[11px] leading-relaxed text-t3">
           <b className="text-t2">試算規則說明</b>
-          <p>・扣款日：每月所選日期遇非營業日順延至下一個營業日；同月兩個扣款日順延到同一天時各扣一次；29–31 日於沒有該日的月份略過。</p>
-          <p>・加倍扣款：前一營業日淨值較平均成本跌幅達門檻時，該次扣款金額加倍，加倍部分手續費率為原費率的 8 折。</p>
+          <p>・扣款日：每月所選日期遇非營業日順延至下一個營業日；連續多個約定日皆遇非營業日時，只遞延一筆到次一營業日（同一營業日不會有多筆）；29–31 日於沒有該日的月份略過。</p>
+          <p>・加倍扣款：前一營業日淨值較平均成本跌幅達門檻時，該次扣款金額為約定金額 2 倍，該次手續費率以約定費率 8 折計算。</p>
           <p>・停利：以持有基金目前淨值相對平均成本計算，達停利點即全數贖回，轉申購所選基金（手續費率另計）；停利後成本重新起算。</p>
           <p>・T+N 在途：贖回款項依基金交割天數於 T+N 營業日入帳後才轉申購，期間資金以「在途資金」計入資產，申購以入帳日淨值計價。</p>
           <p>・價格採實際單位淨值（非還原淨值）；配息以現金發放，單位數不變，領回金額計入報酬與年化報酬（XIRR）。申購單位數與金額依規定進位，未計匯率、稅負與其他費用。</p>

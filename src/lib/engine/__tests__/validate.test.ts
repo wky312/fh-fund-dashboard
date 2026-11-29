@@ -50,3 +50,20 @@ test("開始日 vs 結束日／成立日（含單筆）", () => {
   expect(validate(lump, m, "2025-01-04")).toContain("L 成立於 2025-01-03，開始日不可早於此日");
   expect(has(validate(lump, m, "2024-12-01"), "開始日不可晚於結束日")).toBe(true);
 });
+
+test("手續費率 0–5%", () => {
+  expect(has(validate(dca({ feePct: 6 }), m, "2025-01-04"), "手續費率需介於 0% 至 5%")).toBe(true);
+  expect(has(validate(dca({ feePct: -1 }), m, "2025-01-04"), "手續費率需介於 0% 至 5%")).toBe(true);
+  expect(has(validate(dca({ stop: { tp: 5, to: "B", feePct: 5.5 } }), m, "2025-01-04"), "手續費率需介於 0% 至 5%")).toBe(true);
+  expect(validate(dca({ feePct: 5 }), m, "2025-01-04")).toEqual([]);
+});
+test("複合：轉申購日必填且為 1–31 整數、費率 0–5", async () => {
+  const { mk: mk2 } = await import("./fixtures");
+  const mm = mk2({ days, funds: { O: { n: [10, 10, 10, 10], kind: "balanced" }, S: { n: [10, 10, 10, 10], kind: "stock" } } });
+  const c = (o: object) => validate({ type: "composite", id: "c", start: "2025-01-01", origin: "O", initial: 300000, feePct: 0, days: [3], mode: "std", switchFeePct: 0, stopFeePct: 0, targets: [{ fund: "S", amount: 3000, tp: null }], ...o } as never, mm, "2025-01-04");
+  expect(c({})).toEqual([]);
+  expect(has(c({ days: [] }), "請至少選擇")).toBe(true);
+  expect(has(c({ days: [32] }), "1 至 31")).toBe(true);
+  expect(has(c({ days: [1.5] }), "1 至 31")).toBe(true);
+  for (const k of ["feePct", "switchFeePct", "stopFeePct"]) expect(has(c({ [k]: 5.1 }), "手續費率需介於")).toBe(true);
+});

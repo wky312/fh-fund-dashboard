@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import DayGrid from "../DayGrid";
 import type { CalcFund } from "../DcaCalc";
 import { fmt } from "@/lib/format";
+import { reconcileStopTo } from "@/lib/dcaStop";
 import { KIND_LABEL, type Kind } from "@/lib/types";
 
 /** 定時定額表單值（不含開始日） */
@@ -27,7 +28,10 @@ export default function DcaFields({ value, onChange, dcaFunds, stopFunds, fund, 
   return (
     <>
       <label className={label}>基金
-        <select value={value.fund} onChange={(e) => onChange({ fund: e.target.value })} className="inp">
+        <select value={value.fund} onChange={(e) => {
+          const f = e.target.value;
+          onChange(stop ? { fund: f, stop: { ...stop, to: reconcileStopTo(stop.to, f, stopFunds.map((x) => x.id)) } } : { fund: f });
+        }} className="inp">
           {kinds.map((k) => (
             <optgroup key={k} label={KIND_LABEL[k]}>
               {dcaFunds.filter((f) => f.kind === k).map((f) => <option key={f.id} value={f.id}>{f.short}{f.ccy && f.ccy !== "新臺幣" ? `（${f.ccy}）` : ""}</option>)}

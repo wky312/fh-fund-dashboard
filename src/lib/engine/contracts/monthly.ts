@@ -83,6 +83,8 @@ export function makeMonthly(spec: MonthlySpec, m: Market, endIdx: number): Contr
           });
           const holdings = L.positionsOf(spec.id).some(([f, p]) => p.units * mm.P(f, k) >= 1);
           const inFlight = L.pending.some((p) => p.contract === spec.id);
+          const fundsLeft = L.positionsOf(spec.id).some(([f, p]) => f !== MM && p.units * mm.P(f, k) >= 1);
+          if (!fundsLeft && !inFlight) events.depletedOn ??= date; // 僅剩不足一次領回的專戶餘額
           if (!holdings && !inFlight && fails >= 3) events.stoppedOn = date;
         }
       }

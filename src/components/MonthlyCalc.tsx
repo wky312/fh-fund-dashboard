@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import Card, { CtaBanner, StatGrid } from "./Card";
 import ContactCta from "./ContactCta";
 import { parseDays } from "./DayGrid";
@@ -11,7 +11,7 @@ import PeriodPicker, { isDate } from "./PeriodPicker";
 import ResultChart from "./calc/ResultChart";
 import CompositeFields from "./calc/CompositeFields";
 import MonthlyFields, { type MonthlyForm } from "./calc/MonthlyFields";
-import TxnTable from "./calc/TxnTable";
+import TxnDetails from "./calc/TxnDetails";
 import { addYears, MODES, resolveWindow, startFloor, type CompositeCfg } from "@/lib/composite";
 import { useMarket } from "@/lib/engine/load";
 import { validate } from "@/lib/engine/validate";
@@ -69,14 +69,19 @@ export default function MonthlyCalc({ origins, stocks, mm, latestAsof }: { origi
 
   const cfg: MonthlyCfg = useMemo(() => ({ ...cfg0, payDay, firstPay, payAmount, multiple }), [cfg0, payDay, firstPay, payAmount, multiple]);
 
+  // 試算輸入延後一拍：連續輸入時先保持畫面順暢，再重算
+  const dIn = useDeferredValue(useMemo(() => ({ cfg, startEff, endEff }), [cfg, startEff, endEff]));
   const errors = useMemo(() => {
     if (!market) return [];
     if (!datesOk) return ["日期需填完整"];
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(firstPay)) return ["請填入首次領回年月"];
-    return validate(specFromMonthly(cfg, startEff), market, endEff);
-  }, [market, cfg, startEff, endEff, datesOk, firstPay]);
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(dIn.cfg.firstPay)) return ["請填入首次領回年月"];
+    return validate(specFromMonthly(dIn.cfg, dIn.startEff), market, dIn.endEff);
+  }, [market, dIn, datesOk]);
 
-  const run = useMemo(() => (market && datesOk && !errors.length ? runMonthly(market, cfg, startEff, endEff) : null), [market, cfg, startEff, endEff, errors, datesOk]);
+  const run = useMemo(() => {
+    if (!market || !datesOk || errors.length) return null;
+    try { return runMonthly(market, dIn.cfg, dIn.startEff, dIn.endEff); } catch { return null; }
+  }, [market, dIn, errors, datesOk]);
   const res = run?.res;
   const st = res ? res.stats[run!.spec.id] : null;
   const ev = res ? res.events[run!.spec.id] : undefined;
@@ -122,14 +127,16 @@ export default function MonthlyCalc({ origins, stocks, mm, latestAsof }: { origi
               {failPay > 0 && <>，領回失敗 <b className="text-accent">{failPay}</b> 次</>}
               ；截至 {ymd(res.x.at(-1))} 合約現值 <b className="text-t1">{money(st.value)}</b>，年化報酬率{" "}
               <b style={{ color: st.irr == null ? undefined : chgColor(st.irr) }}>{st.irr == null ? "—" : fmtPct(st.irr * 100)}</b>。
-              {ev.stoppedOn ? <span className="text-accent"> 已因連續三次領回失敗，於 {ymd(ev.stoppedOn)} 停止合約。</span> : <span> 合約至試算期末仍持續中。</span>}
+              {ev.stoppedOn ? <span className="text-accent"> 已因連續三次領回失敗，於 {ymd(ev.stoppedOn)} 停止合約。</span>
+                : ev.depletedOn ? <span className="text-accent"> 已用罄（專戶餘額不足一次領回），自 {ymd(ev.depletedOn)} 起領回失敗。</span>
+                : <span> 合約至試算期末仍持續中。</span>}
             </p>
             <StatGrid items={[
               { k: "累積投入", v: money(st.invested) },
               { k: "期末合約現值", v: money(st.value) },
               { k: "累計領回", v: money(st.received) },
               { k: "年化報酬率 (XIRR，含領回)", v: st.irr == null ? "—" : fmtPct(st.irr * 100), c: st.irr == null ? undefined : chgColor(st.irr) },
-              { k: "合約停止日", v: ev.stoppedOn ? ymd(ev.stoppedOn) : "持續中" },
+              { k: "合約狀態", v: ev.stoppedOn ? `${ymd(ev.stoppedOn)} 停止` : ev.depletedOn ? "已用罄（專戶餘額不足一次領回）" : "持續中" },
             ]} />
             <p className="-mt-4 text-[11px] text-t3">
               提撥 {nProv} 次　期末專戶餘額 {money(lastAcct)}　成功領回 {okPay} 次{failPay > 0 ? `　領回失敗 ${failPay} 次` : ""}
@@ -177,10 +184,7 @@ export default function MonthlyCalc({ origins, stocks, mm, latestAsof }: { origi
               <p className="text-[11px] leading-relaxed text-t3">領回日專戶餘額不足領回金額即為失敗，連續三次失敗且已無持有部位時合約停止。</p>
             </Card>
 
-            <details className="border-y border-line py-3 text-xs text-t2">
-              <summary className="cursor-pointer select-none text-[13px] font-medium text-t1">交易明細（{res.txns.length} 筆）＋</summary>
-              <div className="mt-3"><TxnTable txns={res.txns} funds={fundNames} cal={market?.cal} /></div>
-            </details>
+            <TxnDetails title={`交易明細（${res.txns.length} 筆）`} txns={res.txns} funds={fundNames} cal={market?.cal} />
 
             <CtaBanner text="想了解適合你的月月領搭配與領回設定？">
               <ContactCta label="聯絡我，一起規劃" className="btn btn-primary" />

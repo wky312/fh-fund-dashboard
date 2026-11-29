@@ -11,14 +11,19 @@ const TAG: Record<TxnTag, string> = {
   stop: "停利贖回", provision: "提撥專戶", payout: "領回", dividend: "配息", settle: "轉申購入帳",
 };
 
+const CAP = 300;
+
 type FundLite = Pick<FundMeta, "id" | "short">;
 
 /** 交易明細。priceDate ≠ date 時於「計價日」欄標示 T+N（需傳 cal 才算得出營業日差）。 */
 export default function TxnTable({ txns, funds, contracts, cal }: {
   txns: Txn[]; funds: Record<string, FundLite>; contracts?: Record<string, string>; cal?: Calendar;
 }) {
-  const [sel, setSel] = useState("");
-  const rows = useMemo(() => (sel ? txns.filter((t) => t.contract === sel) : txns), [txns, sel]);
+  const [selRaw, setSel] = useState("");
+  const [all, setAll] = useState(false);
+  const sel = contracts && selRaw in contracts ? selRaw : ""; // 所選合約已不存在時回到「全部」
+  const filtered = useMemo(() => (sel ? txns.filter((t) => t.contract === sel) : txns), [txns, sel]);
+  const rows = all ? filtered : filtered.slice(0, CAP);
   const tn = (t: Txn) => {
     if (t.priceDate === t.date) return "";
     if (!cal) return "（在途）";
@@ -60,6 +65,11 @@ export default function TxnTable({ txns, funds, contracts, cal }: {
           </tbody>
         </table>
       </div>
+      {filtered.length > CAP && (
+        <button type="button" className="chip self-start" onClick={() => setAll((v) => !v)}>
+          {all ? `只顯示前 ${CAP} 筆` : `顯示全部 ${filtered.length} 筆（目前 ${CAP} 筆）`}
+        </button>
+      )}
     </div>
   );
 }

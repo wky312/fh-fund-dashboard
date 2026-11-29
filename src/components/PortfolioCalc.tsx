@@ -1,14 +1,14 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import Card, { CtaBanner, StatGrid } from "./Card";
 import ContactCta from "./ContactCta";
 import type { CalcFund } from "./DcaCalc";
 import { addYears, isDate } from "./PeriodPicker";
 import ContractCard, { typeName, type FundPools } from "./calc/ContractCard";
 import ResultChart from "./calc/ResultChart";
-import TxnTable from "./calc/TxnTable";
+import TxnDetails from "./calc/TxnDetails";
 import { useMarket } from "@/lib/engine/load";
 import { simulate } from "@/lib/engine/simulate";
 import { decodePortfolio, encodePortfolio, type ContractSpec } from "@/lib/engine/specs";
@@ -32,14 +32,12 @@ export function fundsOf(c: ContractSpec): string[] {
 
 export default function PortfolioCalc({ funds, latestAsof }: { funds: CalcFund[]; latestAsof: string }) {
   const sp = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
   const meta = useMemo(() => Object.fromEntries(funds.map((f) => [f.id, f])), [funds]);
   const pools: FundPools = useMemo(() => buildPools(funds), [funds]);
 
   // 新合約預設：第一檔股票型基金、最新淨值日往前三年（不早於所涉基金成立日）
   const stock0 = pools.stocks[0] ?? pools.dca[0] ?? funds[0];
-  const defaultStart = (...ids: string[]) => ids.reduce((s, id) => (meta[id] && meta[id].inception > s ? meta[id].inception : s), addYears(latestAsof, -3));
+  const defaultStart = (...ids: string[]) => ids.reduce((s, id) => (meta[id] && meta[id].inception.replace(/\//g, "-") > s ? meta[id].inception.replace(/\//g, "-") : s), addYears(latestAsof, -3));
   const makeContract = (type: ContractSpec["type"], id: string): ContractSpec => {
     const origin = (pools.origins.find((f) => f.id === "12") ?? pools.origins[0])?.id ?? "";
     const target = { fund: (pools.stocks.find((f) => f.id === "03") ?? pools.stocks[0])?.id ?? "", amount: 10000, tp: 15 };
@@ -68,13 +66,13 @@ export default function PortfolioCalc({ funds, latestAsof }: { funds: CalcFund[]
   const [end, setEnd] = useState(init.end && isDate(init.end) ? init.end : latestAsof);
   const [showBy, setShowBy] = useState(true);
 
-  // 網址同步：合約或結束日改變（防抖）時 replace，不捲動，重新整理或分享都能還原
+  // 網址同步：合約或結束日改變（防抖）時 replaceState，不捲動、不觸發路由重算，重新整理或分享都能還原
   useEffect(() => {
     const t = setTimeout(() => {
-      router.replace(`${pathname}?p=${encodePortfolio({ end, contracts })}`, { scroll: false });
+      window.history.replaceState(null, "", `${window.location.pathname}?p=${encodePortfolio({ end, contracts })}`);
     }, 400);
     return () => clearTimeout(t);
-  }, [contracts, end, router, pathname]);
+  }, [contracts, end]);
 
   const ids = useMemo(() => [...new Set(contracts.flatMap(fundsOf))].filter((id) => meta[id]), [contracts, meta]);
   const { market, error } = useMarket(ids, meta);
@@ -108,21 +106,33 @@ export default function PortfolioCalc({ funds, latestAsof }: { funds: CalcFund[]
 
   const valid = useMemo(() => (market && endOk ? contracts.filter((c) => !(errors[c.id] ?? []).length) : []), [market, endOk, contracts, errors]);
   const skipped = market ? contracts.filter((c) => !valid.includes(c)) : [];
-  const res = useMemo(() => (market && valid.length ? simulate(valid, endEff, market) : null), [market, valid, endEff]);
+  // 試算輸入延後一拍：連續輸入時先保持畫面順暢，再重算
+  const dIn = useDeferredValue(useMemo(() => ({ valid, endEff }), [valid, endEff]));
+  const dValid = dIn.valid;
+  const res = useMemo(() => {
+    if (!market || !dValid.length) return null;
+    try { return simulate(dValid, dIn.endEff, market); } catch { return null; }
+  }, [market, dValid, dIn.endEff]);
   const all = res?.stats.all;
-  const colors = useMemo(() => Object.fromEntries(valid.map((c, i) => [c.id, COLORS[i % COLORS.length]])), [valid]);
+  const colors = useMemo(() => Object.fromEntries(dValid.map((c, i) => [c.id, COLORS[i % COLORS.length]])), [dValid]);
 
   const lines = useMemo(() => {
     if (!res || !showBy) return [];
-    return valid.map((c) => ({
-      label: names[c.id], color: colors[c.id],
+    return dValid.map((c) => ({
+      label: names[c.id] ?? c.id, color: colors[c.id],
       line: res.byContract[c.id].map((v, i) => (res.x[i] < c.start ? null : v)),
     }));
-  }, [res, showBy, valid, names, colors]);
+  }, [res, showBy, dValid, names, colors]);
 
   const add = (type: ContractSpec["type"]) => { setContracts((cs) => [...cs, makeContract(type, `c${seq}`)]); setSeq(seq + 1); };
   const th = "py-2 text-right text-[11px] font-normal text-t3";
-  const rows = res && all ? [{ id: "all", n: "合併", s: all, c: undefined as string | undefined }, ...valid.map((c) => ({ id: c.id, n: names[c.id], s: res.stats[c.id], c: colors[c.id] }))] : [];
+  const rows = res && all ? [{ id: "all", n: "合併", s: all, c: undefined as string | undefined }, ...dValid.map((c) => ({ id: c.id, n: names[c.id] ?? c.id, s: res.stats[c.id], c: colors[c.id] }))] : [];
+  const depleted = res
+    ? dValid.flatMap((c) => {
+        const d = c.type === "monthly" ? res.events[c.id]?.depletedOn : undefined;
+        return d && !res.events[c.id]?.stoppedOn ? [{ n: names[c.id] ?? c.id, d }] : [];
+      })
+    : [];
   const nTxn = res?.txns.length ?? 0;
   const lastTransit = res ? res.inTransit[res.inTransit.length - 1] : 0;
 
@@ -176,7 +186,7 @@ export default function PortfolioCalc({ funds, latestAsof }: { funds: CalcFund[]
         {market && res && all && nTxn > 0 && (
           <>
             <p className="serif text-[17px] leading-[1.8] text-t2 sm:text-[20px]">
-              共 <b className="text-t1">{valid.length}</b> 筆合約，{ymd(res.x[0])} 至 {ymd(res.x.at(-1))}，累積投入 <b className="text-t1">{money(all.invested)}</b>，
+              共 <b className="text-t1">{dValid.length}</b> 筆合約，{ymd(res.x[0])} 至 {ymd(res.x.at(-1))}，累積投入 <b className="text-t1">{money(all.invested)}</b>，
               期末總值（含在途）<b className="text-t1">{money(all.value)}</b>
               {all.received > 0 && <>，已領回現金 <b className="text-t1">{money(all.received)}</b></>}，
               損益 <b style={{ color: chgColor(all.profit) }}>{all.profit >= 0 ? "+" : ""}{money(all.profit)}</b>（<b style={{ color: chgColor(all.ret) }}>{fmtPct(all.ret)}</b>）。
@@ -191,6 +201,12 @@ export default function PortfolioCalc({ funds, latestAsof }: { funds: CalcFund[]
             <p className="-mt-4 text-[11px] text-t3">
               報酬率 {fmtPct(all.ret)}　最大回檔 {fmt(all.mdd, 1)}%　停利 {all.stops} 次　期末在途資金 {money(lastTransit)}
             </p>
+
+            {depleted.length > 0 && (
+              <p className="-mt-4 text-[11px] text-accent">
+                {depleted.map((x) => `${x.n}：已用罄（專戶餘額不足一次領回），自 ${ymd(x.d)} 起領回失敗`).join("；")}
+              </p>
+            )}
 
             <Card title="合併資產走勢與在途資金" sub={`${ymd(res.x[0])} → ${ymd(res.x.at(-1))}`}
               right={<label className="flex cursor-pointer items-center gap-2 text-xs text-t2"><input type="checkbox" className="sq" checked={showBy} onChange={(e) => setShowBy(e.target.checked)} /> 疊加各合約曲線</label>}>
@@ -227,10 +243,7 @@ export default function PortfolioCalc({ funds, latestAsof }: { funds: CalcFund[]
               <p className="text-[11px] leading-relaxed text-t3">已領回＝配息現金＋月月領領回金額。最大回檔各合約自其開始日起算；合併列為整體總值曲線的最大回檔。</p>
             </Card>
 
-            <details className="border-y border-line py-3 text-xs text-t2">
-              <summary className="cursor-pointer select-none text-[13px] font-medium text-t1">合併交易明細（{nTxn} 筆）＋</summary>
-              <div className="mt-3"><TxnTable txns={res.txns} funds={meta} contracts={Object.fromEntries(valid.map((c) => [c.id, names[c.id]]))} cal={market.cal} /></div>
-            </details>
+            <TxnDetails title={`合併交易明細（${nTxn} 筆）`} txns={res.txns} funds={meta} contracts={Object.fromEntries(dValid.map((c) => [c.id, names[c.id] ?? c.id]))} cal={market.cal} />
 
             <CtaBanner text="想了解適合你的投資組合與投入方式？">
               <ContactCta label="聯絡我，一起規劃" className="btn btn-primary" />
