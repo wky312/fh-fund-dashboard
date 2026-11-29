@@ -4,7 +4,8 @@
 - ✅ Phase 0：private repo `wky312/fh-fund-dashboard`
 - ✅ Phase 1 資料管線：54 檔（PDF 第一頁）淨值＋配息 → 還原指數 → 指標，輸出 `public/data/funds.json`、`public/data/nav/*.json`；原始快取 `data/nav_raw/`（已 commit，增量更新用）
 - ✅ 與內部 PDF（2026/11/25）逐欄比對腳本；公會月底規模/單位數抓取（`scripts/fetch_scale.py`）
-- ✅ **Next.js 前端（Phase 1）**：首頁（推薦基金卡＋各類型 YTD）、`/funds` 基金總覽（績效/年度/規模三視角、熱力格、同類型平均列、排序、搜尋）、`/funds/[id]` 單檔頁（淨值、回檔、區間/年度報酬 vs 同類型、基本資料）、`/returns` 區間報酬（排行＋勾選疊圖＋自訂區間）、`/contact`、**`/calc` 試算入口＋`/calc/dca` 定期定額試算**（`src/lib/dca.ts` 回測引擎：還原指數當價格、**每月可複選多個扣款日**（同月兩日順延到同一天各扣一次）、非營業日順延、XIRR、單筆比較、各起始年份表；`?fund=<id>&amount=&days=6,16&years=` 可預填）、**`/calc/mother-child` 複合投資法（母子基金）試算**（已改用 `src/lib/engine` 帳本引擎＋`src/lib/composite.ts`：1–5 檔標的、四種扣款型態、停利回流、對照不停利／原始基金單筆／第一檔標的單筆；網址 `origin,initial,days,t=fund:amt:tp|…,mode,r,fee,sfee,tfee,years`，舊 `mother,child,per,tp` 仍可解析）、**`/portfolios` 推薦組合**（`src/config/portfolios.json` 設定→卡片附回測摘要→一鍵帶參數進試算）
+- ✅ **Next.js 前端（Phase 1）**：首頁（推薦基金卡＋各類型 YTD）、`/funds` 基金總覽（績效/年度/規模三視角、熱力格、同類型平均列、排序、搜尋）、`/funds/[id]` 單檔頁（淨值、回檔、區間/年度報酬 vs 同類型、基本資料）、`/returns` 區間報酬（排行＋勾選疊圖＋自訂區間）、`/contact`、**`/calc` 試算入口＋四個試算頁**（`/calc/dca` 定期定額、`/calc/mother-child` 複合投資法、`/calc/monthly` 月月領、`/calc/portfolio` 組合試算；全部跑在 `src/lib/engine/` 逐日帳本引擎上，規則見下節「試算規則」；舊 `src/lib/dca.ts`、`mother-child.ts` 已刪除）、**`/portfolios` 推薦組合**（`src/config/portfolios.json` 設定→卡片附回測摘要→一鍵帶參數進試算）
+- ✅ 試算引擎改版已在分支 `feat/calc-ledger` 完成並通過 test/build（**尚未合併、尚未部署**，部署等使用者明說）
 - ⬜ **尚未做**：Vercel 專案/部署、Supabase 後台（推薦基金、**推薦組合**、聯絡設定；目前都是 `src/config/*.json|ts` 的示意資料）、市場多空頁；`src/config/site.ts` 聯絡資訊與 `src/config/featured.json` 推薦基金目前是**示意/待填**
 - ⬜ GitHub Actions（`.github/workflows/update-data.yml`）已寫好但**還沒手動觸發測試**；需確認 push 權限與排程
 
@@ -12,11 +13,15 @@
 1. `docs/PLAN.md`：版面、功能、分期（使用者已核准）
 2. `docs/DATA_NOTES.md`：復華 API 坑、與 PDF 差異、規模/單位數/同類平均來源盤點
 
-## 試算規則（已與使用者確認的限制）
-- 基金分類 `kind`（`scripts/build_universe.py` 的 `KIND`，人工判定）：stock / balanced / bond / combo / money；證券化基金歸 bond、指數基金依追蹤標的分股債
-- **定期定額**只開放「股票型＋平衡型」**基金**（30 檔）；組合型、債券型、貨幣型、主動式 ETF（市價買賣、非淨值申購）都不列入
-- **母子基金**：母基金＝平衡／組合／債券型，子基金＝股票型；目前限新臺幣計價基金（避免兩檔幣別不同無法相加），主動式 ETF 不列入
-- 母子規則（我的預設，使用者尚未逐條確認）：期初單筆入母基金；每月轉入日自母基金贖回固定金額申購子基金；子基金「本輪」累積報酬率≥停利點→當日全數贖回回流母基金、成本重新起算；母基金餘額不足就轉剩餘；不計贖回費用
+## 試算規則（引擎改版後；逐條「設計決定」清單見 `docs/calc-decisions.md`，待使用者審閱）
+- 基金分類 `kind`（`scripts/build_universe.py` 的 `KIND`，人工判定）：stock / balanced / bond / combo / money；證券化基金歸 bond、指數基金依追蹤標的分股債。`fund_universe.json` 另有 `settle_days`（ec030 的 T+N）、`domestic`（ec024=台灣）、`tw_eq_bal`（國內股票/平衡型）、`distributing`（有配息）；`settle_days` 為 null（主動式 ETF）不得出現在任何試算
+- **引擎**（`src/lib/engine/`，純 TS、可測）：`calendar`（營業日＝任一國內型新臺幣基金有淨值的日期聯集、順延、D+k）→ `market`（價格向前補值、`P`=當日淨值、`L`=最新淨值：國內型當日、海外型前一營業日）→ `orders`（申購、轉換、全數買回、在途結算、配息）→ `contracts/{lump,dca,composite,monthly}`（各合約只決定何時下什麼單）→ `simulate`（逐日帳本、統計、XIRR）；`validate` 為表單門檻；`specs` 為網址編解碼。UI 不得自己寫撮合規則
+- 共用規則：價格用**實際淨值 `n`**（不是還原指數 `i`）；金額四捨五入到元、單位四捨五入到 1 位（`round.ts` 的 `UNIT_DP`）；轉換＝買回 R=u×次一營業日淨值，國內股/平衡互轉 D+1 入帳，其餘 D+`settle_days`，**在途資金**按金額計值並顯示；停利以全數買回、次一營業日淨值計；平均成本＝累計申購金額（不含手續費）/單位，全數買回歸零；配息現金發放、不再投入；`Stats.mdd` 為正百分比
+- **定期定額（F1）**：只開股票型＋平衡型、限新臺幣；扣款日 1–31 可複選（29–31 無該日不扣、同日順延只扣一筆）；每次 ≥3,000 且千元倍數；加倍扣款（前一營業日淨值 ≤ 平均成本×(1+r)，r≤−5%，金額×2、手續費 8 折）；停利點 ≥5%，轉申購基金≠扣款基金、非股票型、非配息型
+- **複合投資法（F5，`/calc/mother-child`）**：原始基金＝平衡/組合/債券型、標的 1–5 檔股票型、限新臺幣；期初 ≥240,000、每檔約當金額 ≥3,000、停利點 ≥1%；四種扣款型態（標準/加強/積極/自訂）；停利價金回原始基金；原始基金不足時按需求比例分配；F5 範例（507.5 單位、5,100、5,025/75…）有測試鎖住。網址 `origin,initial,days,t=fund:amt:tp|…,mode,r,fee,sfee,tfee,years`，舊 `mother,child,per,tp` 仍可解析
+- **月月領（F7，`/calc/monthly`）**＝複合投資法＋專戶（貨幣市場基金 `02`）：每月領回 1 或 15 日、首次領回 ≥ 生效日+30 天、金額千元倍數且 ≤ 期初 2%、提撥倍數 2–24；領回失敗連 3 次且無持有 → 合約停止
+- **組合試算（`/calc/portfolio`）**：N 筆單筆/定期定額/複合/月月領，各自開始日、共用結束日；全部限新臺幣基金（`src/lib/portfolioPools.ts`）；網址以 `encodePortfolio` 序列化；`/portfolios` 推薦組合摘要與帶入也走同一引擎（`src/config/portfolios.json`）
+- 不模擬：贖回費、短線交易費、稅、匯率、扣款失敗、客戶自行買回、授權書暫停；結果是歷史回測，頁面都有警語
 
 ## 前端（src/）
 - Next.js 16（App Router，**params 是 Promise、用 `PageProps<'/…'>`；先 `npx next typegen`**），Tailwind v4，設計語言沿用 macro-dashboard（深色卡片、漲紅跌綠、熱力格）
@@ -24,7 +29,7 @@
 - 圖表自寫 SVG（`LineChart.tsx` 會量測容器寬度重繪、`Bars.tsx`、`Sparkline.tsx`），不依賴圖表套件
 - 日期 `<input type=date>` 要保留使用者原始輸入當 state，**不可在 render 時夾到範圍再回填**（Chrome 逐段輸入年份會送出 0002 等中間值，被重設就打不完）；夾取只在計算時做並顯示提示
 - ESLint 的 React 19 規則：不可在 map/effect 內重新指派外部變數（用迴圈）
-- 本機：`npm ci && npm run dev`；`npm run build` 驗證
+- 本機：`npm ci && npm run dev`；`npm run build` 驗證；`npm test`（vitest，引擎單元測試）；`python scripts/check_engine_data.py`（斷言 `fund_universe.json`/nav JSON 的引擎欄位與配息資料）
 
 ## 環境
 - Python 3.12+，`pip install requests pdfplumber`（pdfplumber 只在解析 PDF 時需要）
