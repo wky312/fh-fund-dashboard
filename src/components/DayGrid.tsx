@@ -2,15 +2,15 @@
 
 import type { ReactNode } from "react";
 
-/** 每月扣款日（1–28）7×4 方格多選；至少保留一個 */
-export default function DayGrid({ label, days, onChange, footer }: {
-  label: string; days: number[]; onChange: (d: number[]) => void; footer?: ReactNode;
+/** 每月扣款日（預設 1–28，max 可放寬到 31）7 欄方格多選；至少保留一個 */
+export default function DayGrid({ label, days, onChange, footer, max = 28 }: {
+  label: string; days: number[]; onChange: (d: number[]) => void; footer?: ReactNode; max?: number;
 }) {
   return (
     <div className="flex flex-col gap-2 text-xs text-t3">
       <span>{label}</span>
       <div className="grid grid-cols-7 gap-1">
-        {Array.from({ length: 28 }, (_, k) => k + 1).map((dd) => {
+        {Array.from({ length: max }, (_, k) => k + 1).map((dd) => {
           const on = days.includes(dd);
           return (
             <button key={dd} type="button" aria-pressed={on}
@@ -24,8 +24,8 @@ export default function DayGrid({ label, days, onChange, footer }: {
   );
 }
 
-export function parseDays(v: string | null): number[] | null {
+export function parseDays(v: string | null, max = 28): number[] | null {
   if (!v) return null;
-  const out = [...new Set(v.split(",").map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 28))].sort((a, b) => a - b);
+  const out = [...new Set(v.split(",").map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= max))].sort((a, b) => a - b);
   return out.length ? out : null;
 }

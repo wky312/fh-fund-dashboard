@@ -14,7 +14,13 @@ export type FundInfo = {
   inception: string;
 };
 
-export function toFundInfo(m: FundMeta): FundInfo | null {
+/** 引擎需要的 FundMeta 欄位（傳給 client 時只送這些） */
+export type FundMetaLite = Pick<
+  FundMeta,
+  "id" | "name" | "kind" | "ccy" | "inception" | "settle_days" | "domestic" | "tw_eq_bal" | "distributing"
+>;
+
+export function toFundInfo(m: FundMetaLite): FundInfo | null {
   if (m.settle_days == null) return null;
   return {
     id: m.id,

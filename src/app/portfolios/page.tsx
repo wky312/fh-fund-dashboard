@@ -2,8 +2,9 @@ import Link from "next/link";
 import { PageHead } from "@/components/Card";
 import ContactCta from "@/components/ContactCta";
 import raw from "@/config/portfolios.json";
-import { simulate } from "@/lib/dca";
-import { loadAll, loadNav } from "@/lib/data";
+import { loadAll, loadNav, marketFromDisk } from "@/lib/data";
+import { simulate } from "@/lib/engine/simulate";
+import { validate } from "@/lib/engine/validate";
 import { chgColor, fmt, fmtPct, ymd } from "@/lib/format";
 import { simulateMotherChild } from "@/lib/mother-child";
 import { calcHref, type Portfolio } from "@/lib/portfolios";
@@ -48,19 +49,26 @@ export default function PortfoliosPage() {
           let params = "";
           let thumb: React.ReactNode = null;
           if (p.type === "dca") {
-            const r = simulate(loadNav(p.fund), { amount: p.amount, days: p.days, start, end: last, feePct: 0 });
+            const mk = marketFromDisk([p.fund]);
+            const fl = mk.firstIdx(p.fund);
+            const spec = { type: "dca" as const, id: "dca", start: [start, mk.fund(p.fund).inception, fl >= 0 ? mk.cal.d[fl] : ""].reduce((a, b) => (a > b ? a : b)),
+              fund: p.fund, amount: p.amount, days: p.days, feePct: 0, double: null, stop: null };
+            const end = byId.get(p.fund)!.m.asof;
+            const r = validate(spec, mk, end).length ? null : simulate([spec], end, mk);
+            const st = r?.stats.dca;
+            const n = r?.txns.filter((t) => t.tag === "debit" || t.tag === "debit2x").length ?? 0;
             funds = [{ id: p.fund, role: KIND_LABEL[byId.get(p.fund)!.kind] }];
             params = `每月 ${p.days.join("、")} 日各 ${money(p.amount)}（每月 ${money(p.amount * p.days.length)}）`;
-            if (r) {
-              thumb = <Thumb a={r.dcaLine} b={r.investedLine} bDash />;
+            if (r && st && n > 0) {
+              thumb = <Thumb a={r.total} b={r.invested} bDash />;
               summary = (
                 <>
                   <div className="grid grid-cols-2 border-t border-line">
-                    {([["累積投入", money(r.invested), undefined], ["期末市值", money(r.value), undefined], ["報酬率", fmtPct(r.ret), chgColor(r.ret)], ["年化 IRR", r.irr == null ? "—" : fmtPct(r.irr * 100), r.irr == null ? undefined : chgColor(r.irr)]] as [string, string, string | undefined][]).map(([k, v, c]) => (
+                    {([["累積投入", money(st.invested), undefined], ["期末資產", money(st.value), undefined], ["報酬率", fmtPct(st.ret), chgColor(st.ret)], ["年化 IRR", st.irr == null ? "—" : fmtPct(st.irr * 100), st.irr == null ? undefined : chgColor(st.irr)]] as [string, string, string | undefined][]).map(([k, v, c]) => (
                       <div key={k} className="border-b border-line py-2.5"><div className="text-[11px] text-t3">{k}</div><div className="num mt-0.5 text-[15px]" style={c ? { color: c } : undefined}>{v}</div></div>
                     ))}
                   </div>
-                  <p className="text-[11px] text-t3">回測 {ymd(r.first)} → {ymd(r.last)}，共 {r.n} 次扣款（實線＝市值、虛線＝累積投入）</p>
+                  <p className="text-[11px] text-t3">回測 {ymd(r.x[0])} → {ymd(r.x.at(-1))}，共 {n} 次扣款（實線＝資產、虛線＝累積投入）</p>
                 </>
               );
             }

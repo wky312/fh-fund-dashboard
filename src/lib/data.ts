@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import { makeCalendar } from "./engine/calendar";
+import { makeMarket, toFundInfo, type FundInfo, type Market } from "./engine/market";
 import type { FundsFile, Group, NavSeries, Row, Scale } from "./types";
 
 const PUB = path.join(process.cwd(), "public/data");
@@ -25,4 +27,23 @@ export function loadAll() {
 
 export function loadNav(id: string): NavSeries {
   return readJson<NavSeries>(path.join(PUB, "nav", `${id}.json`));
+}
+
+let calCache: ReturnType<typeof makeCalendar> | null = null;
+let infoCache: Record<string, FundInfo> | null = null;
+
+/** server 端：用磁碟上的日曆與淨值建立引擎 Market（僅載入 ids 的淨值）。 */
+export function marketFromDisk(ids: string[]): Market {
+  calCache ??= makeCalendar(readJson<{ d: string[] }>(path.join(PUB, "calendar.json")).d);
+  if (!infoCache) {
+    const f = readJson<FundsFile>(path.join(PUB, "funds.json"));
+    infoCache = {};
+    for (const meta of Object.values(f.universe.funds)) {
+      const i = toFundInfo(meta);
+      if (i) infoCache[meta.id] = i;
+    }
+  }
+  const navs: Record<string, NavSeries> = {};
+  for (const id of new Set(ids)) navs[id] = loadNav(id);
+  return makeMarket(calCache, infoCache, navs);
 }
