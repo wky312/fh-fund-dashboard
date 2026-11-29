@@ -36,7 +36,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 
 /**
  * 約定日排程：每個 (年,月,日) 只在該月有此日時產生，順延到 onOrAfter；
- * 早於日曆首日者丟棄；落在 [fromIdx,toIdx] 外者丟棄；回傳升冪去重索引。
+ * 早於 d[fromIdx]（契約起日）者丟棄；落在 [fromIdx,toIdx] 外者丟棄；回傳升冪去重索引。
  */
 export function scheduleIdx(
   cal: Calendar,
@@ -45,7 +45,7 @@ export function scheduleIdx(
   monthDays: number[],
 ): number[] {
   const d = cal.d;
-  if (d.length === 0) return [];
+  if (fromIdx < 0 || fromIdx >= d.length || toIdx < fromIdx) return [];
   let y = Number(d[0].slice(0, 4));
   let m = Number(d[0].slice(5, 7));
   const yEnd = Number(d[d.length - 1].slice(0, 4));
@@ -56,7 +56,7 @@ export function scheduleIdx(
     for (const day of monthDays) {
       if (day < 1 || day > dim) continue;
       const date = `${y}-${pad(m)}-${pad(day)}`;
-      if (date < d[0]) continue;
+      if (date < d[fromIdx]) continue;
       const i = cal.onOrAfter(date);
       if (i >= fromIdx && i <= toIdx) out.add(i);
     }

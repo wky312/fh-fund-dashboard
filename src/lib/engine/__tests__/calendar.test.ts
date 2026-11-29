@@ -12,4 +12,7 @@ test("連續假日順延到同一天只留一筆", () => {
 test("fromIdx 之前的約定日丟棄；2 月無 30 日", () => {
   expect(scheduleIdx(cal, 2, 7, [30]).map(i => cal.d[i])).toEqual(["2026-03-30"]);
 });
+test("約定日早於契約起日 d[fromIdx] 不執行", () => {
+  expect(scheduleIdx(cal, 2, 7, [31]).map(i => cal.d[i])).toEqual(["2026-03-31"]);
+});
 test("money / units", () => { expect(money(5024.63)).toBe(5025); expect(units(507.54)).toBe(507.5); });
