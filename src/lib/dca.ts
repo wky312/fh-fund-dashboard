@@ -25,24 +25,8 @@ export function lastOnOrBefore(d: string[], t: string): number {
   return ans;
 }
 
-const DAY = 86400000;
-const days = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / DAY;
-
-/** 年化內部報酬率（XIRR）：二分法；現金流需正負皆有 */
-export function xirr(cfs: { date: string; v: number }[]): number | null {
-  if (cfs.length < 2 || !cfs.some((c) => c.v < 0) || !cfs.some((c) => c.v > 0)) return null;
-  const t0 = days(cfs[0].date);
-  const f = (r: number) => cfs.reduce((s, c) => s + c.v / Math.pow(1 + r, (days(c.date) - t0) / 365), 0);
-  let lo = -0.99, hi = 50;
-  let flo = f(lo), fhi = f(hi);
-  if (flo * fhi > 0) return null;
-  for (let k = 0; k < 200; k++) {
-    const mid = (lo + hi) / 2, fm = f(mid);
-    if (Math.abs(fm) < 1e-7) return mid;
-    if (flo * fm < 0) { hi = mid; fhi = fm; } else { lo = mid; flo = fm; }
-  }
-  return (lo + hi) / 2;
-}
+export { xirr } from "./engine/stats";
+import { xirr } from "./engine/stats";
 
 /** 扣款日清單：自 start 起每月於 days 各扣一次，遇非交易日順延至下一個淨值日；超過 end 即停。
  *  回傳每次扣款對應的淨值索引（不去重：同月兩個扣款日順延到同一天時各扣一次）。 */
