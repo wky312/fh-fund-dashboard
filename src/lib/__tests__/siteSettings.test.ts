@@ -108,4 +108,18 @@ describe("adminAuth", () => {
     expect(failDelayMs("9.9.9.9", now)).toBe(8000);
     clearFails("9.9.9.9");
   });
+  it("全站失敗過多只會讓『輸錯』更慢，不會封鎖任何來源", () => {
+    const now = Date.now() + 100 * 60_000; // 避開前面測試留下的紀錄
+    for (let i = 0; i < 30; i++) recordFail(`ip-${i}`, now); // 輪換 30 個來源各錯一次
+    expect(tooManyFails("clean-admin", now)).toBe(false); // 乾淨來源不被封鎖
+    expect(failDelayMs("clean-admin", now)).toBeGreaterThan(800); // 但輸錯會被額外減速
+    expect(failDelayMs("clean-admin", now + 11 * 60_000)).toBe(800); // 過了時間窗就恢復
+  });
+  it("來源表有硬上限：灌入大量不同來源不會無限成長", () => {
+    const now = Date.now() + 200 * 60_000;
+    for (let i = 0; i < 6000; i++) recordFail(`flood-${i}`, now);
+    expect(tooManyFails("flood-0", now)).toBe(false); // 最舊的已被丟掉
+    for (let i = 0; i < 8; i++) recordFail("flood-latest", now);
+    expect(tooManyFails("flood-latest", now)).toBe(true); // 最新的仍有效
+  });
 });

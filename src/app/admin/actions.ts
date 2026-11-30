@@ -16,7 +16,8 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   if (!adminConfigured()) return { error: "後台尚未啟用：請先在環境變數設定 ADMIN_PASSWORD" };
   // 依來源 IP 限流（Vercel 會把真實 IP 放在 x-forwarded-for 第一段）；不是全站共用，攻擊者無法藉此把管理者鎖在外面
   const h = await headers();
-  const who = (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "unknown").trim().slice(0, 64);
+  // 優先用 Vercel 專用、客戶端無法偽造的標頭；其餘環境才退而求其次（此時 IP 可被偽造，全站減速機制仍有效）
+  const who = (h.get("x-vercel-forwarded-for") ?? h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",").pop() ?? "unknown").trim().slice(0, 64);
   if (tooManyFails(who)) return { error: "這個網路位置嘗試次數過多，請 10 分鐘後再試" };
   const pw = String(formData.get("password") ?? "");
   if (!checkPassword(pw)) {
