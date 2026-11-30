@@ -1,9 +1,10 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import Bars, { PeerLegend } from "@/components/Bars";
 import Sparkline, { AreaSpark } from "@/components/Sparkline";
 import ContactCta from "@/components/ContactCta";
 import RankingBoard, { type RankRow } from "@/components/RankingBoard";
-import featured from "@/config/featured.json";
+import { getSettings } from "@/lib/settings";
 import { SITE } from "@/config/site";
 import { loadAll, loadNav } from "@/lib/data";
 import { chgColor, fmt, fmtPct, md } from "@/lib/format";
@@ -12,6 +13,11 @@ import { KIND_LABEL } from "@/lib/types";
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
 export default function Home() {
+  return <Suspense fallback={<div className="py-24 text-center text-xs text-t3">載入中…</div>}><HomeBody /></Suspense>;
+}
+
+async function HomeBody() {
+  const { featured } = await getSettings();
   const { rows, groups, latestAsof } = loadAll();
   const byId = new Map(rows.map((r) => [r.id, r]));
   const cards = featured.items.map((it) => ({ it, r: byId.get(it.id)! })).filter((x) => x.r);

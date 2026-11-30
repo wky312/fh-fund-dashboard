@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { GROUP_BENCHMARKS } from "@/config/benchmarks";
+import type { BenchItem } from "@/lib/data";
 import type { Group, Row } from "@/lib/types";
 import { PERIOD_DAYS, fmt, fmtPct, heat, md, mn, ymd, yi, ytdDays } from "@/lib/format";
 
@@ -16,25 +18,30 @@ const P = (k: "w1" | "m1" | "m3" | "ytd" | "y1" | "y2", label: string): Col => (
   key: k, label, get: (r) => r.m[k], days: k === "ytd" ? "ytd" : PERIOD_DAYS[k],
 });
 const YEARS = ["2025", "2024", "2023", "2022", "2021", "2020"];
+// 高點至今（還原指數）與「高點是哪一天」（最高原始淨值的日期）；點「高點日」欄可依日期排序
+const DD: Col = { key: "dd", label: "高點至今", get: (r) => r.m.dd_from_high, days: 252 };
+const HDATE: Col = {
+  key: "hdate", label: "高點日", plain: true,
+  get: (r) => (r.m.high_date ? Date.parse(r.m.high_date) : null),
+  render: (r) => <span className="text-t2">{ymd(r.m.high_date)}</span>,
+};
 const COLS: Record<View, Col[]> = {
   perf: [
     { key: "nav", label: "最新淨值", get: (r) => r.m.nav, plain: true },
     { key: "chg", label: "漲跌%", get: (r) => r.m.chg_pct ?? null, days: 1 },
     P("w1", "一週"), P("m1", "一個月"), P("m3", "三個月"), P("ytd", "YTD"), P("y1", "一年"), P("y2", "兩年"),
+    DD, HDATE,
   ],
   year: [
     ...YEARS.map((y): Col => ({ key: `y${y}`, label: `${y}年`, get: (r) => r.m.years[y] ?? null, days: 252 })),
     { key: "cagr", label: "成立年化", get: (r) => r.m.cagr ?? null, days: 252 },
     { key: "vol", label: "年化波動", get: (r) => r.m.vol ?? null, plain: true },
-    { key: "dd", label: "高點至今", get: (r) => r.m.dd_from_high, days: 252 },
+    DD, HDATE,
   ],
   scale: [
     { key: "nav", label: "最新淨值", get: (r) => r.m.nav, plain: true },
-    {
-      key: "high", label: "最高淨值", get: (r) => r.m.high_nav, plain: true,
-      render: (r, v) => (<><div>{fmt(v)}</div><div className="text-[10.5px] leading-tight text-t3">{ymd(r.m.high_date)}</div></>),
-    },
-    { key: "dd", label: "高點至今", get: (r) => r.m.dd_from_high, days: 252 },
+    { key: "high", label: "最高淨值", get: (r) => r.m.high_nav, plain: true },
+    DD, HDATE,
     { key: "scale", label: "規模(億)", get: (r) => r.scale?.scale_twd ?? null, plain: true, render: (_r, v) => yi(v) },
     { key: "units", label: "單位數(百萬)", get: (r) => r.scale?.units ?? null, plain: true, render: (_r, v) => mn(v) },
     { key: "inv", label: "受益人數", get: (r) => r.scale?.investors ?? null, plain: true, render: (_r, v) => (v == null ? "—" : fmt(v, 0)) },
@@ -45,8 +52,14 @@ const MOBILE_PERIODS: { k: MP; label: string; days: number | "ytd" }[] = [
   { k: "y1", label: "一年", days: 252 }, { k: "y2", label: "兩年", days: 504 },
 ];
 
-export default function FundTable({ rows, groups, latestAsof, scaleYm }: {
-  rows: Row[]; groups: Group[]; latestAsof: string; scaleYm: string | null;
+/** 基準指數轉成表格列（沿用基金列的欄位取值與熱力色） */
+const benchRow = (b: BenchItem, g: Group, gi: number): Row => ({
+  id: `bench-${b.id}`, name: b.name, short: b.name, code: null, rr: null, ccy: null, kind: "stock", isEtf: false,
+  section: g.section, group: g.label, groupIdx: gi, m: b.m, scale: null,
+});
+
+export default function FundTable({ rows, groups, latestAsof, scaleYm, benchmarks }: {
+  rows: Row[]; groups: Group[]; latestAsof: string; scaleYm: string | null; benchmarks: Record<string, BenchItem>;
 }) {
   const [view, setView] = useState<View>("perf");
   const [mobilePeriod, setMobilePeriod] = useState<MP>("ytd");
@@ -75,10 +88,12 @@ export default function FundTable({ rows, groups, latestAsof, scaleYm }: {
             return (vb - va) * sort.dir;
           });
         }
-        return { g, rs };
+        // 該群組對應的基準指數列（固定放在群組最後，不參與排序）
+        const bs = (GROUP_BENCHMARKS[g.label] ?? []).map((id) => benchmarks[id]).filter(Boolean).map((b) => benchRow(b, g, gi));
+        return { g, rs, bs };
       })
       .filter((b) => b.rs.length);
-  }, [rows, groups, section, q, sort, cols]);
+  }, [rows, groups, section, q, sort, cols, benchmarks]);
 
   const renderCell = (r: Row, c: Col) => {
     const v = c.get(r);
@@ -118,45 +133,48 @@ export default function FundTable({ rows, groups, latestAsof, scaleYm }: {
             ))}
           </div>
         </div>
-        {blocks.map(({ g, rs }) => {
-          const peer = g.peer?.avg[mobilePeriod] ?? null;
-          return (
-            <section key={g.label}>
-              <div className="flex items-baseline justify-between gap-3 border-b border-t1 pb-1.5 pt-2">
-                <h3 className="serif text-base font-bold">{g.label}</h3>
-                {peer != null && <span className="num text-[11px] text-t3">同類型平均 {fmtPct(peer, 1)}</span>}
-              </div>
-              {rs.map((r) => {
-                const v = r.m[mobilePeriod];
-                return (
-                  <Link key={r.id} href={`/funds/${r.id}`} className="flex min-h-[44px] items-center justify-between gap-3 border-b border-line py-2">
-                    <span className="min-w-0">
-                      <span className="block truncate text-[14.5px] leading-tight">{r.short}</span>
-                      <span className={`num block text-[11px] leading-tight ${r.m.asof < latestAsof ? "text-accent" : "text-t3"}`}>
-                        <span className="text-t3">{rrOf(r)} · 淨值 {fmt(r.m.nav)} ·</span> {md(r.m.asof)}
-                      </span>
+        {blocks.map(({ g, rs, bs }) => (
+          <section key={g.label}>
+            <div className="border-b border-t1 pb-1.5 pt-2">
+              <h3 className="serif text-base font-bold">{g.label}</h3>
+            </div>
+            {[...rs, ...bs].map((r) => {
+              const bench = r.id.startsWith("bench-");
+              const v = r.m[mobilePeriod];
+              const body = (
+                <>
+                  <span className="min-w-0">
+                    <span className="block truncate text-[14.5px] leading-tight">
+                      {bench && <span className="mr-1.5 text-[10px] font-bold tracking-wider text-accent">基準</span>}{r.short}
                     </span>
-                    <span className="num min-w-[4.8em] shrink-0 px-2 py-2 text-right text-[13px]"
-                      style={{ background: heat(v, r.m.vol, mp.days === "ytd" ? ytdDays(r.m.asof) : mp.days), color: v == null ? "var(--t3)" : "var(--t1)" }}>
-                      {fmtPct(v, 1)}
+                    <span className={`num block text-[11px] leading-tight ${r.m.asof < latestAsof ? "text-accent" : "text-t3"}`}>
+                      <span className="text-t3">{bench ? "指數" : rrOf(r)} · {bench ? "收盤" : "淨值"} {fmt(r.m.nav)} ·</span> {md(r.m.asof)}
                     </span>
-                  </Link>
-                );
-              })}
-            </section>
-          );
-        })}
+                  </span>
+                  <span className="num min-w-[4.8em] shrink-0 px-2 py-2 text-right text-[13px]"
+                    style={{ background: heat(v, r.m.vol, mp.days === "ytd" ? ytdDays(r.m.asof) : mp.days), color: v == null ? "var(--t3)" : "var(--t1)" }}>
+                    {fmtPct(v, 1)}
+                  </span>
+                </>
+              );
+              const cls = "flex min-h-[44px] items-center justify-between gap-3 border-b border-line py-2";
+              return bench
+                ? <div key={r.id} className={`${cls} bg-wash px-2`}>{body}</div>
+                : <Link key={r.id} href={`/funds/${r.id}`} className={cls}>{body}</Link>;
+            })}
+          </section>
+        ))}
         {!blocks.length && <div className="py-10 text-center text-xs text-t3">沒有符合的基金</div>}
       </div>
 
       {/* ── 桌機：表格 ── */}
       <div className="hidden flex-col gap-3 md:flex">
         <p className="text-xs leading-relaxed text-t3">
-          色深 = 報酬相對該基金該區間正常波動的顯著程度 · 點欄位可排序 · 琥珀色日期＝淨值日比最新一天舊（海外基金 T+2）
+          色深 = 報酬相對該基金該區間正常波動的顯著程度 · 點欄位可排序 · 琥珀色日期＝淨值日比最新一天舊（海外基金 T+2）· 底色列為「基準指數」（價格指數，不含股息）
           {view === "scale" && scaleYm ? ` · 規模/單位數/受益人數為公會 ${scaleYm.slice(0, 4)}/${scaleYm.slice(4)} 月底資料` : ""}
         </p>
         <div className="overflow-x-auto overscroll-x-contain border-t-2 border-t1">
-          <table className="num w-full min-w-[820px] border-collapse text-[13px]">
+          <table className="num w-full min-w-[860px] border-collapse text-[12.5px]">
             <thead>
               <tr className="text-[11px] text-t3">
                 <th className="sticky left-0 z-[2] bg-background px-0 py-2.5 text-left font-normal">基金</th>
@@ -172,8 +190,8 @@ export default function FundTable({ rows, groups, latestAsof, scaleYm }: {
               </tr>
             </thead>
             <tbody>
-              {blocks.map(({ g, rs }) => (
-                <GroupRows key={g.label} g={g} rs={rs} cols={cols} view={view} latestAsof={latestAsof} renderCell={renderCell} days={days} rrOf={rrOf} />
+              {blocks.map(({ g, rs, bs }) => (
+                <GroupRows key={g.label} g={g} rs={rs} bs={bs} cols={cols} latestAsof={latestAsof} renderCell={renderCell} days={days} rrOf={rrOf} />
               ))}
               {!blocks.length && (
                 <tr><td colSpan={cols.length + 2} className="py-10 text-center font-sans text-xs text-t3">沒有符合的基金</td></tr>
@@ -186,12 +204,21 @@ export default function FundTable({ rows, groups, latestAsof, scaleYm }: {
   );
 }
 
-function GroupRows({ g, rs, cols, view, latestAsof, renderCell, days, rrOf }: {
-  g: Group; rs: Row[]; cols: Col[]; view: View; latestAsof: string;
+function GroupRows({ g, rs, bs, cols, latestAsof, renderCell, days, rrOf }: {
+  g: Group; rs: Row[]; bs: Row[]; cols: Col[]; latestAsof: string;
   renderCell: (r: Row, c: Col) => React.ReactNode; days: (c: Col, r: Row) => number; rrOf: (r: Row) => string;
 }) {
   const span = cols.length + 2;
-  const peerOf = (k: string) => (g.peer?.avg as Record<string, number | null> | undefined)?.[k] ?? null;
+  const cells = (r: Row) => cols.map((c) => {
+    const v = c.get(r);
+    return (
+      <td key={c.key} className="px-0.5 py-0.5 text-right">
+        <div className="px-1 py-1.5 text-t1" style={{ background: c.plain || c.days == null ? undefined : heat(v, r.m.vol, days(c, r)) }}>
+          {renderCell(r, c)}
+        </div>
+      </td>
+    );
+  });
   return (
     <>
       <tr>
@@ -202,40 +229,26 @@ function GroupRows({ g, rs, cols, view, latestAsof, renderCell, days, rrOf }: {
       </tr>
       {rs.map((r) => (
         <tr key={r.id} className="row-hover border-b border-line">
-          <td className="sticky left-0 z-[1] max-w-[150px] bg-background py-1.5 pr-2 text-left sm:max-w-[260px]">
+          <td className="sticky left-0 z-[1] max-w-[150px] bg-background py-1.5 pr-2 text-left md:max-w-[170px] lg:max-w-[210px]">
             <Link href={`/funds/${r.id}`} className="block truncate font-sans text-[13.5px] font-medium leading-tight hover:underline">{r.short}</Link>
             <div className="truncate text-[10.5px] leading-tight text-t3">{rrOf(r)}</div>
           </td>
           <td className={`px-1.5 py-1.5 text-right text-[11px] ${r.m.asof < latestAsof ? "text-accent" : "text-t3"}`}>{md(r.m.asof)}</td>
-          {cols.map((c) => {
-            const v = c.get(r);
-            return (
-              <td key={c.key} className="px-0.5 py-0.5 text-right">
-                <div className="px-1.5 py-1.5 text-t1"
-                  style={{ background: c.plain || c.days == null ? undefined : heat(v, r.m.vol, days(c, r)) }}>
-                  {renderCell(r, c)}
-                </div>
-              </td>
-            );
-          })}
+          {cells(r)}
         </tr>
       ))}
-      {view === "perf" && g.peer && (
-        <tr className="border-b border-dashed border-line italic">
-          <td className="sticky left-0 z-[1] bg-background py-1.5 pr-2 text-left font-sans text-[12px] text-t2">
-            同類型平均 <span className="text-t3">({g.peer.n} 檔)</span>
+      {bs.map((r) => (
+        <tr key={r.id} className="border-b border-line bg-wash">
+          <td className="sticky left-0 z-[1] max-w-[150px] bg-wash py-1.5 pl-1 pr-2 text-left md:max-w-[170px] lg:max-w-[210px]">
+            <div className="truncate font-sans text-[13px] leading-tight text-t1">
+              <span className="mr-1.5 text-[10px] font-bold tracking-wider text-accent">基準</span>{r.short}
+            </div>
+            <div className="truncate text-[10.5px] leading-tight text-t3">指數</div>
           </td>
-          <td className="px-1.5 py-1.5 text-right text-[11px] text-t3">{md(g.peer.asof)}</td>
-          {cols.map((c) => {
-            const v = c.key === "nav" || c.key === "chg" ? null : peerOf(c.key);
-            return (
-              <td key={c.key} className="px-0.5 py-1.5 text-right">
-                <div className="px-1.5 text-t2">{c.key === "nav" || c.key === "chg" ? "" : v == null ? "—" : fmtPct(v)}</div>
-              </td>
-            );
-          })}
+          <td className={`px-1.5 py-1.5 text-right text-[11px] ${r.m.asof < latestAsof ? "text-accent" : "text-t3"}`}>{md(r.m.asof)}</td>
+          {cells(r)}
         </tr>
-      )}
+      ))}
     </>
   );
 }

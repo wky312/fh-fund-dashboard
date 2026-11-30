@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SITE } from "@/config/site";
+import { useContact } from "./SiteContext";
 import ThemeToggle from "./ThemeToggle";
 import { ymd } from "@/lib/format";
 
@@ -22,8 +23,9 @@ export default function Header({ latestAsof, updatedAt }: { latestAsof: string; 
   const path = usePathname();
   const home = path === "/";
   const detail = /^\/funds\/[^/]+/.test(path);
-  const contactHref = SITE.contact.lineUrl || "/contact";
-  const contactExternal = !!SITE.contact.lineUrl;
+  const { lineUrl } = useContact();
+  const contactHref = lineUrl || "/contact";
+  const contactExternal = !!lineUrl;
   return (
     <header className="mx-auto w-full max-w-[1200px] px-[clamp(20px,4vw,40px)]">
       {/* ── 桌機 ── */}

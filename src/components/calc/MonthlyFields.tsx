@@ -1,5 +1,6 @@
 "use client";
 
+import NumInput from "../NumInput";
 import { fmt } from "@/lib/format";
 
 export type MonthlyForm = { payDay: 1 | 15; firstPay: string; payAmount: number; multiple: number };
@@ -24,7 +25,7 @@ export default function MonthlyFields({ value, onChange, initial, defaults }: {
         {defaults && value.firstPay !== defaults.firstPay && <button type="button" className="chip self-start" onClick={() => onChange({ firstPay: defaults.firstPay })}>恢復預設</button>}
       </label>
       <label className={label}>每月領回金額（千元整數倍，上限為首次申購金額的 2% ＝ {money(Math.floor(initial * 0.02))}）
-        <input type="number" min={1000} step={1000} value={value.payAmount} onChange={(e) => onChange({ payAmount: Number(e.target.value) })} className="inp num" />
+        <NumInput value={value.payAmount} onChange={(v) => onChange({ payAmount: v })} />
         {defaults && value.payAmount !== defaults.payAmount && <button type="button" className="chip self-start" onClick={() => onChange({ payAmount: defaults.payAmount })}>恢復預設</button>}
       </label>
       <label className={label}>提撥倍數（專戶餘額低於領回金額時，一次提撥「領回金額 × 倍數」，2–24 倍）

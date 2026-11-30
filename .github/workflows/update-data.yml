@@ -16,9 +16,11 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install requests
       - run: python scripts/update_funds.py --delay 0.5
+      - name: Benchmark indices
+        run: python scripts/fetch_benchmarks.py
       - name: Commit data
         run: |
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
-          git add data/nav_raw public/data
+          git add data/nav_raw data/bench_raw public/data
           git diff --cached --quiet || (git commit -m "data: daily update $(date -u +%F)" && git push)

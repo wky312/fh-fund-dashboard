@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-export type LSeries = { key: string; name: string; color: string; y: (number | null)[]; width?: number; dash?: string; fillColor?: string };
+export type LSeries = { key: string; name: string; color: string; y: (number | null)[]; width?: number; dash?: string; fillColor?: string; opacity?: number };
 
 const AXIS = "var(--t3)";
 
@@ -90,7 +90,7 @@ export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toF
           ? series.map((s, k) => <path key={`a${s.key}`} d={areaTo(plot[k], k ? plot[k - 1] : null)} style={{ fill: s.fillColor ?? s.color }} />)
           : fill && series[0] && <path d={areaTo(plot[0], null)} style={{ fill: series[0].fillColor ?? "var(--wash)" }} />}
         {series.map((s, k) => (
-          <path key={s.key} d={path(plot[k])} fill="none" style={{ stroke: s.color }} strokeWidth={s.width ?? 1.6} strokeDasharray={s.dash} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          <path key={s.key} d={path(plot[k])} fill="none" style={{ stroke: s.color }} strokeWidth={s.width ?? 1.6} strokeOpacity={s.opacity} strokeDasharray={s.dash} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
         ))}
         {hi != null && <line x1={sx(hi)} x2={sx(hi)} y1={T} y2={base} style={{ stroke: "var(--t2)" }} strokeWidth="1" strokeDasharray="3 3" />}
       </svg>

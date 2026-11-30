@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Bars, { PeerLegend } from "@/components/Bars";
@@ -25,7 +26,11 @@ function sample<T>(arr: T[]): T[] {
   return [...head, ...arr.slice(arr.length - keep)];
 }
 
-export default async function FundPage({ params }: PageProps<"/funds/[id]">) {
+export default function FundPage(props: PageProps<"/funds/[id]">) {
+  return <Suspense fallback={<div className="py-24 text-center text-xs text-t3">載入中…</div>}><FundBody {...props} /></Suspense>;
+}
+
+async function FundBody({ params }: PageProps<"/funds/[id]">) {
   const { id } = await params;
   const all = loadAll();
   const r = all.rows.find((x) => x.id === id);

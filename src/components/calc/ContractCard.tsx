@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import FundSelect from "../FundSelect";
+import NumInput from "../NumInput";
 import { isDate } from "../PeriodPicker";
 import type { CalcFund } from "../DcaCalc";
 import CompositeFields from "./CompositeFields";
@@ -63,18 +65,14 @@ export default function ContractCard({ spec, name, errors, pools, onChange, onRe
     const s: LumpSpec = spec;
     body = (
       <>
-        <label className={label}>基金
-          <select value={s.fund} onChange={(e) => set({ ...s, fund: e.target.value })} className="inp">
-            {kinds.map((k) => (
-              <optgroup key={k} label={KIND_LABEL[k]}>
-                {pools.all.filter((f) => f.kind === k).map((f) => <option key={f.id} value={f.id}>{f.short}{f.ccy && f.ccy !== "新臺幣" ? `（${f.ccy}）` : ""}</option>)}
-              </optgroup>
-            ))}
-          </select>
-        </label>
+        <div className={label}>基金（可輸入文字搜尋）
+          <FundSelect value={s.fund} ariaLabel="基金" onChange={(id) => set({ ...s, fund: id })}
+            options={kinds.flatMap((k) => pools.all.filter((f) => f.kind === k)
+              .map((f) => ({ id: f.id, group: KIND_LABEL[k], label: `${f.short}${f.ccy && f.ccy !== "新臺幣" ? `（${f.ccy}）` : ""}` })))} />
+        </div>
         {startField}
         <label className={label}>單筆投入金額
-          <input type="number" min={1000} step={10000} value={s.amount} onChange={(e) => set({ ...s, amount: Number(e.target.value) })} className="inp num" />
+          <NumInput value={s.amount} onChange={(v) => set({ ...s, amount: v })} />
         </label>
         <label className={label}>申購手續費率（%，選填）
           <input type="number" min={0} max={5} step={0.1} value={s.feePct} onChange={(e) => set({ ...s, feePct: Number(e.target.value) })} className="inp num" />
@@ -94,7 +92,7 @@ export default function ContractCard({ spec, name, errors, pools, onChange, onRe
       switchFeePct: s.switchFeePct, stopFeePct: s.stopFeePct, targets: s.targets };
     const defFirst = isDate(s.start) && s.type === "monthly" ? defaultFirstPay(s.start, s.payDay) : "";
     body = (
-      <CompositeFields cfg={cfg} onChange={(p) => set({ ...s, ...p })} origins={pools.origins} stocks={pools.stocks} showMonths={false}
+      <CompositeFields cfg={cfg} onChange={(p) => set({ ...s, ...p })} origins={pools.origins} stocks={pools.stocks} showMonths={false} periodPlan={s.type === "composite"}
         afterMode={<>
           {startField}
           {s.type === "monthly" && (

@@ -83,7 +83,7 @@ export default function MotherChildCalc({ origins, stocks, latestAsof }: { origi
     <div className="flex flex-wrap items-start gap-x-12 gap-y-10">
       <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-5 border-t-2 border-t1 pt-4 lg:sticky lg:top-4">
         <h2 className="serif text-[20px] font-bold">試算條件</h2>
-        <CompositeFields cfg={cfg} onChange={(p) => setCfg((c) => ({ ...c, ...p }))} origins={origins} stocks={stocks}
+        <CompositeFields cfg={cfg} onChange={(p) => setCfg((c) => ({ ...c, ...p }))} origins={origins} stocks={stocks} periodPlan
           afterMode={<PeriodPicker start={start} end={end} onStart={setStart} onEnd={setEnd} firstDate={floor} lastDate={lastDate} defaultEnd={latestAsof} />} />
         <div className={label}>圖表對照線
           {([["noStop", "同樣轉入、不停利"], ["origin", "原始基金單筆持有"], ["first", "第一檔標的單筆持有"]] as const).map(([k, n]) => (

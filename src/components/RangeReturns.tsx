@@ -3,9 +3,11 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import Bars, { PeerLegend, type BarItem } from "./Bars";
 import Card from "./Card";
+import { ColorPick, ExportButtons } from "./ChartTools";
 import LineChart from "./LineChart";
 import type { NavSeries } from "@/lib/types";
 import { chgColor, fmt, fmtPct } from "@/lib/format";
+import { resolveColor } from "@/lib/exportChart";
 
 export type RR = { id: string; short: string; section: string; group: string; asof: string; ytd: number | null; w1: number | null; m1: number | null; m3: number | null; y1: number | null; y2: number | null; peer: Partial<Record<Period, number | null>> };
 type Period = "w1" | "m1" | "m3" | "ytd" | "y1" | "y2";
@@ -15,6 +17,7 @@ const PERIODS: { k: PK; label: string }[] = [
   { k: "ytd", label: "YTD" }, { k: "y1", label: "一年" }, { k: "y2", label: "兩年" }, { k: "custom", label: "自訂區間" },
 ];
 const COLORS = ["var(--t1)", "var(--accent)", "#7D8FB5", "#B47C9E", "#6EA59A", "#A88F62"];
+const HL_RED = "#E5202B"; // 「強調」用的紅
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
 function shiftMonths(iso: string, n: number) {
@@ -36,6 +39,10 @@ export default function RangeReturns({ rows, sections, latestAsof }: { rows: RR[
   const [navs, setNavs] = useState<Record<string, NavSeries>>({});
   const [loading, setLoading] = useState(false);
   const inflight = useRef<Set<string>>(new Set());
+  const [colorOv, setColorOv] = useState<Record<string, string>>({}); // 使用者自選顏色
+  const [hl, setHl] = useState<string | null>(null); // 強調的那一條
+  const chartBox = useRef<HTMLDivElement>(null);
+  const colorOf = (id: string, fallbackIdx: number) => colorOv[id] ?? (hl === id ? HL_RED : COLORS[fallbackIdx % COLORS.length]);
 
   const load = useCallback(async (ids: string[]) => {
     const need = ids.filter((i) => !navs[i] && !inflight.current.has(i));
@@ -68,9 +75,10 @@ export default function RangeReturns({ rows, sections, latestAsof }: { rows: RR[
     list.sort((a, b) => (b.v ?? -1e9) - (a.v ?? -1e9));
     return list.map(({ r, v }) => ({
       id: r.id, label: r.short, sub: r.group, v, peer: period === "custom" ? null : r.peer[period] ?? null,
-      checked: sel.includes(r.id), color: COLORS[sel.indexOf(r.id) % COLORS.length],
+      checked: sel.includes(r.id), color: colorOf(r.id, sel.indexOf(r.id)),
     }));
-  }, [rows, section, period, sel, customRet]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, section, period, sel, customRet, colorOv, hl]);
 
   // 疊圖：共同日期軸（聯集、向前補值），起點 = 100
   const overlay = useMemo(() => {
@@ -86,7 +94,7 @@ export default function RangeReturns({ rows, sections, latestAsof }: { rows: RR[
       const n = navs[id]; const a = onOrBefore(n.d, s0);
       const base = a >= 0 ? n.i[a] : n.i[onOrBefore(n.d, x[0]) >= 0 ? onOrBefore(n.d, x[0]) : 0];
       let p = a >= 0 ? a : 0;
-      return { key: id, name: rows.find((r) => r.id === id)!.short, color: COLORS[sel.indexOf(id) % COLORS.length],
+      return { key: id, name: rows.find((r) => r.id === id)!.short, color: "",
         y: x.map((d) => { const idx = onOrBefore(n.d, d); if (idx < 0) return null; p = idx; return (n.i[p] / base) * 100; }) };
     });
     return { x, series };
@@ -115,27 +123,44 @@ export default function RangeReturns({ rows, sections, latestAsof }: { rows: RR[
         </div>
       </div>
 
-      <div className="mt-2 grid gap-x-12 gap-y-10 [grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr))]">
-        <Card title="走勢比較" sub="區間起點 = 100（還原淨值）· 最多 6 檔" className="h-fit md:sticky md:top-4">
-          {overlay ? (
-            <>
-              <LineChart height={240} x={overlay.x} series={overlay.series} refLine={100} fmtY={(v) => fmt(v, 1)} />
-              <div className="grid grid-cols-1 border-t border-line sm:grid-cols-2 sm:gap-x-6">
-                {overlay.series.map((s) => {
-                  const last = s.y.filter((v): v is number => v != null).at(-1);
-                  return (
-                    <button key={s.key} type="button" onClick={() => toggle(s.key)} title="移除" className="flex min-h-[40px] items-center gap-2.5 border-b border-line text-left text-[13px] hover:opacity-80">
-                      <i className="inline-block h-0.5 w-4 shrink-0" style={{ background: s.color }} />
-                      <span className="min-w-0 flex-1 truncate">{s.name}</span>
-                      <span className="num text-xs" style={{ color: chgColor(last == null ? null : last - 100) }}>{last == null ? "—" : fmtPct(last - 100)}</span>
-                      <span className="text-t3">×</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          ) : (
-            <div className="border-b border-line py-16 text-center text-xs text-t3">{sel.length ? "載入中…" : "勾選下方基金，加入走勢比較"}</div>
+      <div className="mt-2 grid gap-x-10 gap-y-10 lg:[grid-template-columns:minmax(0,1.8fr)_minmax(0,1fr)]">
+        <Card title="走勢比較" sub="區間起點 = 100（還原淨值）· 最多 6 檔 · 點色塊可改顏色，★ 可強調單一條線" className="h-fit lg:sticky lg:top-4">
+          {overlay ? (() => {
+            const series = overlay.series.map((s) => {
+              const idx = sel.indexOf(s.key);
+              return { ...s, color: colorOf(s.key, idx), width: hl === s.key ? 3.2 : 1.8, opacity: hl && hl !== s.key ? 0.4 : 1 };
+            });
+            return (
+              <>
+                <div ref={chartBox}>
+                  <LineChart height={400} x={overlay.x} series={series} refLine={100} fmtY={(v) => fmt(v, 1)} />
+                </div>
+                <div className="grid grid-cols-1 border-t border-line sm:grid-cols-2 sm:gap-x-6">
+                  {series.map((s) => {
+                    const last = s.y.filter((v): v is number => v != null).at(-1);
+                    return (
+                      <div key={s.key} className="flex min-h-[44px] items-center gap-2.5 border-b border-line text-[13px]">
+                        <ColorPick color={s.color} label={s.name} onChange={(hex) => setColorOv((p) => ({ ...p, [s.key]: hex }))} />
+                        <span className="min-w-0 flex-1 truncate">{s.name}</span>
+                        <span className="num text-xs" style={{ color: chgColor(last == null ? null : last - 100) }}>{last == null ? "—" : fmtPct(last - 100)}</span>
+                        <button type="button" aria-pressed={hl === s.key} title={hl === s.key ? "取消強調" : "強調這條線（紅色加粗）"}
+                          onClick={() => { setHl(hl === s.key ? null : s.key); setColorOv((p) => { const n = { ...p }; delete n[s.key]; return n; }); }}
+                          className={`flex h-8 w-8 items-center justify-center text-base ${hl === s.key ? "text-up" : "text-t3 hover:text-t1"}`}>{hl === s.key ? "★" : "☆"}</button>
+                        <button type="button" onClick={() => { toggle(s.key); if (hl === s.key) setHl(null); }} title="移除" className="flex h-8 w-8 items-center justify-center text-t3 hover:text-t1">×</button>
+                      </div>
+                    );
+                  })}
+                </div>
+                <ExportButtons chartRef={chartBox} filename={`fund-compare-${latestAsof}.png`} title="復華基金走勢比較（起點 = 100，還原淨值）"
+                  subtitle={`${period === "custom" ? start : periodStart(latestAsof, period)} → ${period === "custom" ? end : latestAsof}　復華共同基金觀測站`}
+                  legend={() => series.map((s) => {
+                    const last = s.y.filter((v): v is number => v != null).at(-1);
+                    return { name: s.name, color: resolveColor(s.color), value: last == null ? "" : fmtPct(last - 100) };
+                  })} />
+              </>
+            );
+          })() : (
+            <div className="border-b border-line py-16 text-center text-xs text-t3">{sel.length ? "載入中…" : "勾選右側（手機為下方）基金，加入走勢比較"}</div>
           )}
         </Card>
         <Card title="報酬排行" sub={period === "custom" ? `${start} → ${end}` : "點基金名稱加入比較（最多 6 檔）"}>

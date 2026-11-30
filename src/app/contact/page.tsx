@@ -1,14 +1,23 @@
+import { Suspense } from "react";
 import { PageHead } from "@/components/Card";
-import { SITE } from "@/config/site";
+import { getSettings } from "@/lib/settings";
 
 export const metadata = { title: "聯絡我" };
 
 export default function ContactPage() {
-  const { lineUrl, openAccountUrl, phone, email } = SITE.contact;
-  const unset = <span className="text-xs text-t3">尚未設定（待填入 src/config/site.ts，之後改由後台管理）</span>;
   return (
     <>
       <PageHead eyebrow="CONTACT · 聯絡我" title="聯絡我" desc="對基金有興趣、想了解適合自己的配置，或需要協助開戶，歡迎直接聯繫。" />
+      <Suspense fallback={<div className="py-16 text-center text-xs text-t3">載入中…</div>}><ContactBody /></Suspense>
+    </>
+  );
+}
+
+async function ContactBody() {
+  const { lineUrl, openAccountUrl, phone, email } = (await getSettings()).contact;
+  const unset = <span className="text-xs text-t3">尚未設定（可到 /admin 後台填寫）</span>;
+  return (
+    <>
       <div className="grid max-w-4xl gap-x-12 gap-y-10 [grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))]">
         <section className="flex flex-col items-start gap-3.5 border-t-2 border-t1 pt-4">
           <h2 className="serif text-[22px] font-bold">LINE 諮詢</h2>

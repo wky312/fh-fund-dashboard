@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { makeCalendar } from "./engine/calendar";
 import { makeMarket, toFundInfo, type FundInfo, type Market } from "./engine/market";
-import type { FundsFile, Group, NavSeries, Row, Scale } from "./types";
+import type { FundsFile, Group, Metrics, NavSeries, Row, Scale } from "./types";
 
 const PUB = path.join(process.cwd(), "public/data");
 const readJson = <T,>(p: string): T => JSON.parse(fs.readFileSync(p, "utf-8")) as T;
@@ -23,6 +23,12 @@ export function loadAll() {
   });
   return { generatedAt: f.generated_at, groups: f.universe.groups, funds: f.universe.funds, metrics: f.metrics, rows,
     latestAsof: rows.map((r) => r.m.asof).sort().at(-1) ?? "" };
+}
+
+/** 基準指數（scripts/fetch_benchmarks.py 產生）；檔案不存在時回空物件 */
+export type BenchItem = { id: string; name: string; m: Metrics };
+export function loadBenchmarks(): Record<string, BenchItem> {
+  try { return readJson<{ items: Record<string, BenchItem> }>(path.join(PUB, "benchmarks.json")).items; } catch { return {}; }
 }
 
 export function loadNav(id: string): NavSeries {

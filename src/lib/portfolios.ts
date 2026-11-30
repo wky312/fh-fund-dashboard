@@ -1,5 +1,5 @@
 /** 推薦組合：設定型別與「帶參數開啟試算頁」的連結產生器（純函式，server / client 皆可用） */
-import { toQuery, type CompositeCfg } from "./composite";
+import { DEFAULT_STOP_FEE, toQuery, type CompositeCfg } from "./composite";
 import type { Target } from "./engine/specs";
 
 export type McPortfolio = {
@@ -14,7 +14,7 @@ export type Portfolio = McPortfolio | DcaPortfolio;
 
 /** 推薦組合的試算設定（手續費預設 0） */
 export const mcCfg = (p: McPortfolio): CompositeCfg => ({
-  origin: p.origin, initial: p.initial, days: p.days, mode: p.mode, r: p.r, feePct: 0, switchFeePct: 0, stopFeePct: 0, targets: p.targets,
+  origin: p.origin, initial: p.initial, days: p.days, mode: p.mode, r: p.r, feePct: 0, switchFeePct: 0, stopFeePct: DEFAULT_STOP_FEE, targets: p.targets,
 });
 
 export function calcHref(p: Portfolio): string {

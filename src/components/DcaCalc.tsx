@@ -9,6 +9,7 @@ import PeriodPicker, { addYears, isDate } from "./PeriodPicker";
 import ResultChart from "./calc/ResultChart";
 import DcaFields, { unit, type DcaForm } from "./calc/DcaFields";
 import TxnDetails from "./calc/TxnDetails";
+import { DEFAULT_STOP_FEE } from "@/lib/composite";
 import { useMarket } from "@/lib/engine/load";
 import type { FundMetaLite } from "@/lib/engine/market";
 import { simulate } from "@/lib/engine/simulate";
@@ -35,7 +36,7 @@ export default function DcaCalc({ funds, latestAsof }: { funds: CalcFund[]; late
     fund: initial, amount: numParam(sp.get("amount"), 10000), days: parseDays(sp.get("days"), 31) ?? [6], feePct: numParam(sp.get("fee"), 0),
     double: sp.get("dbl") != null ? { r: numParam(sp.get("dbl"), -10) } : null,
     stop: sp.get("tp") != null
-      ? { tp: numParam(sp.get("tp"), 20), to: stopFunds.find((f) => f.id === sp.get("to"))?.id ?? stopFunds[0]?.id ?? "", feePct: numParam(sp.get("tofee"), 0) }
+      ? { tp: numParam(sp.get("tp"), 20), to: stopFunds.find((f) => f.id === sp.get("to"))?.id ?? stopFunds[0]?.id ?? "", feePct: numParam(sp.get("tofee"), DEFAULT_STOP_FEE) }
       : null,
   }));
   const { fund: fundId, amount, days, feePct } = form;

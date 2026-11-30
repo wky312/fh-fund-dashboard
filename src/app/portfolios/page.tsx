@@ -1,13 +1,14 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { PageHead } from "@/components/Card";
 import ContactCta from "@/components/ContactCta";
-import raw from "@/config/portfolios.json";
+import { getSettings } from "@/lib/settings";
 import { loadAll, marketFromDisk } from "@/lib/data";
 import { simulate } from "@/lib/engine/simulate";
 import { validate } from "@/lib/engine/validate";
 import { chgColor, fmt, fmtPct, ymd } from "@/lib/format";
 import { alignLine, MODES, portfolioRun } from "@/lib/composite";
-import { calcHref, mcCfg, type Portfolio } from "@/lib/portfolios";
+import { calcHref, mcCfg } from "@/lib/portfolios";
 import { KIND_LABEL } from "@/lib/types";
 
 export const metadata = { title: "推薦組合" };
@@ -31,9 +32,14 @@ function Thumb({ a, b, bDash }: { a: (number | null)[]; b: (number | null)[]; bD
 }
 
 export default function PortfoliosPage() {
+  return <Suspense fallback={<div className="py-24 text-center text-xs text-t3">載入中…</div>}><PortfoliosBody /></Suspense>;
+}
+
+async function PortfoliosBody() {
+  const { portfolios: raw } = await getSettings();
   const { rows, latestAsof } = loadAll();
   const byId = new Map(rows.map((r) => [r.id, r]));
-  const items = (raw.items as Portfolio[]).filter((p) =>
+  const items = raw.items.filter((p) =>
     p.type === "dca" ? byId.has(p.fund) : byId.has(p.origin) && p.targets.every((t) => byId.has(t.fund)));
 
   return (

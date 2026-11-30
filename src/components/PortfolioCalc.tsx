@@ -9,6 +9,7 @@ import { addYears, isDate } from "./PeriodPicker";
 import ContractCard, { typeName, type FundPools } from "./calc/ContractCard";
 import ResultChart from "./calc/ResultChart";
 import TxnDetails from "./calc/TxnDetails";
+import { DEFAULT_STOP_FEE } from "@/lib/composite";
 import { useMarket } from "@/lib/engine/load";
 import { simulate } from "@/lib/engine/simulate";
 import { decodePortfolio, encodePortfolio, type ContractSpec } from "@/lib/engine/specs";
@@ -46,7 +47,7 @@ export default function PortfolioCalc({ funds, latestAsof }: { funds: CalcFund[]
       case "dca": return { type, id, start: defaultStart(stock0.id), fund: stock0.id, amount: 10000, days: [6], feePct: 0, double: null, stop: null };
       default: {
         const start = defaultStart(origin, target.fund, ...(type === "monthly" ? [MM_FUND] : []));
-        const base = { id, start, origin, initial: 1_000_000, feePct: 0, days: [6], mode: "std" as const, switchFeePct: 0, stopFeePct: 0, targets: [target] };
+        const base = { id, start, origin, initial: 1_000_000, feePct: 0, days: [6], mode: "std" as const, switchFeePct: 0, stopFeePct: DEFAULT_STOP_FEE, targets: [target] };
         return type === "composite" ? { ...base, type }
           : { ...base, type, payDay: 1, firstPay: defaultFirstPay(start, 1), payAmount: defaultPayAmount(1_000_000), multiple: 6 };
       }

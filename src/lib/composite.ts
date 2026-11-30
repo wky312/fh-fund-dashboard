@@ -5,6 +5,9 @@ import type { Market } from "./engine/market";
 import { simulate, type SimResult } from "./engine/simulate";
 import type { CompositeSpec, LumpSpec, Target } from "./engine/specs";
 
+/** 停利轉申購手續費率預設值（%）：複合投資法、定期定額的停利轉申購共用 */
+export const DEFAULT_STOP_FEE = 0.6;
+
 export type CompositeCfg = {
   origin: string; initial: number; days: number[]; mode: CompositeSpec["mode"]; r?: number;
   feePct: number; switchFeePct: number; stopFeePct: number; targets: Target[];
@@ -118,7 +121,7 @@ export function parseCompositeParams(get: (k: string) => string | null, parseDay
     cfg: {
       origin: get("origin") ?? get("mother"), initial: num(get("initial"), 1_000_000), days: parseDays(get("days")) ?? [6],
       mode, r: mode === "custom" ? num(get("r"), -10) : undefined,
-      feePct: num(get("fee"), 0), switchFeePct: num(get("sfee"), 0), stopFeePct: num(get("tfee"), 0), targets,
+      feePct: num(get("fee"), 0), switchFeePct: num(get("sfee"), 0), stopFeePct: num(get("tfee"), DEFAULT_STOP_FEE), targets,
     },
     years: Number(get("years")) > 0 ? Number(get("years")) : null,
   };
@@ -132,7 +135,7 @@ export function toQuery(cfg: CompositeCfg, years: number): URLSearchParams {
   if (cfg.mode === "custom" && cfg.r != null) q.set("r", String(cfg.r));
   if (cfg.feePct) q.set("fee", String(cfg.feePct));
   if (cfg.switchFeePct) q.set("sfee", String(cfg.switchFeePct));
-  if (cfg.stopFeePct) q.set("tfee", String(cfg.stopFeePct));
+  if (cfg.stopFeePct !== DEFAULT_STOP_FEE) q.set("tfee", String(cfg.stopFeePct)); // 與預設不同（含 0）才寫進網址
   return q;
 }
 

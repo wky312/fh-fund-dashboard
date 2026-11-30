@@ -50,9 +50,10 @@ export function PageHead({ eyebrow, title, desc }: { eyebrow: string; title: str
 /** 一排指標：列間細線 */
 export function StatGrid({ items, cols = 5 }: { items: { k: string; v: ReactNode; c?: string }[]; cols?: 4 | 5 }) {
   return (
-    <div className={`grid grid-cols-2 border-t-2 border-t1 ${cols === 5 ? "sm:grid-cols-5" : "sm:grid-cols-4"}`}>
+    // 依欄寬自動換行（金額很大時不會互相重疊）；cols 僅作最小欄寬的參考
+    <div className="grid border-t-2 border-t1" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${cols === 5 ? 150 : 170}px, 1fr))` }}>
       {items.map((i) => (
-        <div key={i.k} className="border-b border-line py-3 sm:px-3 sm:first:pl-0">
+        <div key={i.k} className="border-b border-line py-3 pr-3">
           <div className="text-[11px] text-t3">{i.k}</div>
           <div className="num mt-1 text-[15px] text-t1" style={i.c ? { color: i.c } : undefined}>{i.v}</div>
         </div>

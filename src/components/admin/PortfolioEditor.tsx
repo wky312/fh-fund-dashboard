@@ -1,0 +1,133 @@
+"use client";
+
+import { useState } from "react";
+import DayGrid from "../DayGrid";
+import FundSelect from "../FundSelect";
+import NumInput from "../NumInput";
+import TargetRows from "../calc/TargetRows";
+import SaveBar from "./SaveBar";
+import type { AdminFund } from "./AdminApp";
+import { MODES } from "@/lib/composite";
+import type { PortfolioList } from "@/lib/siteSettings";
+import type { DcaPortfolio, McPortfolio, Portfolio } from "@/lib/portfolios";
+import { KIND_LABEL } from "@/lib/types";
+
+const YEARS = [1, 3, 5, 10];
+const lbl = "flex flex-col gap-1.5 text-xs text-t3";
+const newId = () => `p${Date.now().toString(36)}`; // 只在按鈕事件中呼叫
+
+export default function PortfolioEditor({ initial, funds, dbReady }: { initial: PortfolioList; funds: AdminFund[]; dbReady: boolean }) {
+  const [saved, setSaved] = useState(initial);
+  const [v, setV] = useState(initial);
+
+  // 與試算頁相同的基金資格：定期定額＝股票／平衡型；原始基金＝平衡／組合／債券；標的＝股票型；皆限新臺幣、非 ETF、可試算
+  const ok = funds.filter((f) => !f.isEtf && f.hasSettle);
+  const twd = ok.filter((f) => f.ccy === "新臺幣");
+  const lists = {
+    dca: ok.filter((f) => f.kind === "stock" || f.kind === "balanced"),
+    origins: twd.filter((f) => f.kind === "balanced" || f.kind === "combo" || f.kind === "bond"),
+    stocks: twd.filter((f) => f.kind === "stock"),
+  };
+  const opt = (l: AdminFund[]) => l.map((f) => ({ id: f.id, label: f.short, group: KIND_LABEL[f.kind] }));
+
+  const set = (i: number, p: Portfolio) => setV({ items: v.items.map((x, j) => (j === i ? p : x)) });
+  const move = (i: number, d: -1 | 1) => {
+    const j = i + d;
+    if (j < 0 || j >= v.items.length) return;
+    const items = [...v.items];
+    [items[i], items[j]] = [items[j], items[i]];
+    setV({ items });
+  };
+
+  const addMc = () => setV({ items: [...v.items, {
+    id: newId(), type: "mother-child", tag: "母子基金", name: "", reason: "", origin: lists.origins[0]?.id ?? "", initial: 1_000_000, days: [6], mode: "std", years: 5,
+    targets: [{ fund: lists.stocks[0]?.id ?? "", amount: 10000, tp: 15 }],
+  } satisfies McPortfolio] });
+  const addDca = () => setV({ items: [...v.items, {
+    id: newId(), type: "dca", tag: "定期定額", name: "", reason: "", fund: lists.dca[0]?.id ?? "", amount: 10000, days: [6], years: 5,
+  } satisfies DcaPortfolio] });
+  const common = { id: "", tag: "", name: "", reason: "", years: 5, days: [6] };
+  const toType = (p: Portfolio, type: Portfolio["type"]): Portfolio => {
+    if (p.type === type) return p;
+    const c = { ...common, id: p.id, tag: p.tag, name: p.name, reason: p.reason, years: p.years, days: p.days };
+    return type === "dca"
+      ? { ...c, type: "dca", fund: lists.dca[0]?.id ?? "", amount: 10000 }
+      : { ...c, type: "mother-child", origin: lists.origins[0]?.id ?? "", initial: 1_000_000, mode: "std", targets: [{ fund: lists.stocks[0]?.id ?? "", amount: 10000, tp: 15 }] };
+  };
+
+  return (
+    <div className="flex flex-col gap-6">
+      <p className="text-xs leading-relaxed text-t3">每個組合會在「推薦組合」頁自動跑歷史回測並顯示摘要，客戶按「用這個組合試算」會把這些設定帶進試算頁。手續費預設 0（停利轉申購 0.6%）。</p>
+      {v.items.map((p, i) => (
+        <div key={p.id} className="flex flex-col gap-4 border border-line p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="serif text-[18px] font-bold">組合 {i + 1}</span>
+            <div className="flex gap-1.5">
+              <button type="button" className="chip !min-h-[34px] !px-3" onClick={() => move(i, -1)} disabled={i === 0} aria-label="上移">↑</button>
+              <button type="button" className="chip !min-h-[34px] !px-3" onClick={() => move(i, 1)} disabled={i === v.items.length - 1} aria-label="下移">↓</button>
+              <button type="button" className="chip !min-h-[34px]" onClick={() => { if (confirm(`確定移除「${p.name || `組合 ${i + 1}`}」？（儲存後才會生效）`)) setV({ items: v.items.filter((_, j) => j !== i) }); }}>移除</button>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5 text-xs text-t3">類型
+            <div className="chip-row">
+              <button type="button" aria-pressed={p.type === "mother-child"} className="chip" onClick={() => set(i, toType(p, "mother-child"))}>母子基金（複合投資法）</button>
+              <button type="button" aria-pressed={p.type === "dca"} className="chip" onClick={() => set(i, toType(p, "dca"))}>定期定額</button>
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-[1fr_2fr]">
+            <label className={lbl}>標籤<input value={p.tag} maxLength={20} onChange={(e) => set(i, { ...p, tag: e.target.value })} className="inp" /></label>
+            <label className={lbl}>組合名稱<input value={p.name} maxLength={60} onChange={(e) => set(i, { ...p, name: e.target.value })} className="inp" /></label>
+          </div>
+          <label className={lbl}>推薦理由（{p.reason.length}/800）
+            <textarea value={p.reason} rows={4} maxLength={800} onChange={(e) => set(i, { ...p, reason: e.target.value })} className="inp !py-2 leading-relaxed" style={{ minHeight: 100 }} />
+          </label>
+          <div className="flex flex-col gap-1.5 text-xs text-t3">回測回看年數
+            <div className="chip-row">{YEARS.map((y) => <button key={y} type="button" aria-pressed={p.years === y} className="chip num" onClick={() => set(i, { ...p, years: y })}>{y} 年</button>)}</div>
+          </div>
+
+          {p.type === "dca" ? (
+            <>
+              <div className={lbl}>基金（股票型／平衡型；可輸入文字搜尋）
+                <FundSelect value={p.fund} options={opt(lists.dca)} onChange={(fund) => set(i, { ...p, fund })} ariaLabel="定期定額基金" />
+              </div>
+              <div className={lbl}>每次扣款金額（≥ 3,000，千元整數）
+                <NumInput value={p.amount} onChange={(amount) => set(i, { ...p, amount })} />
+              </div>
+              <DayGrid max={31} label="每月扣款日（可複選）" days={p.days} onChange={(days) => set(i, { ...p, days })} />
+            </>
+          ) : (
+            <>
+              <div className={lbl}>原始基金（母基金；平衡／組合／債券型，新臺幣；可輸入文字搜尋）
+                <FundSelect value={p.origin} options={opt(lists.origins)} onChange={(origin) => set(i, { ...p, origin, targets: p.targets.filter((t) => t.fund !== origin) })} ariaLabel="原始基金" />
+              </div>
+              <div className={lbl}>原始基金首次申購金額（≥ 240,000）
+                <NumInput value={p.initial} onChange={(initial) => set(i, { ...p, initial })} />
+              </div>
+              <DayGrid max={31} label="約定轉申購日（可複選）" days={p.days} onChange={(days) => set(i, { ...p, days })} />
+              <TargetRows targets={p.targets} onChange={(targets) => set(i, { ...p, targets })} exclude={p.origin} options={lists.stocks.map((f) => ({ id: f.id, short: f.short }))} />
+              <div className={lbl}>扣款型態
+                <div className="chip-row">
+                  {MODES.map((m) => <button key={m.id} type="button" aria-pressed={p.mode === m.id} className="chip"
+                    onClick={() => set(i, { ...p, mode: m.id, r: m.id === "custom" ? (p.r ?? -10) : undefined })}>{m.label}</button>)}
+                </div>
+                <span className="text-[11px]">{MODES.find((m) => m.id === p.mode)?.desc}</span>
+                {p.mode === "custom" && (
+                  <label className={lbl}>跌幅門檻（%，-5 以下的整數）
+                    <NumInput value={p.r ?? -10} allowNegative onChange={(r) => set(i, { ...p, r })} />
+                  </label>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      ))}
+      <div className="chip-row">
+        <button type="button" className="chip" onClick={addMc} disabled={v.items.length >= 20 || !lists.origins.length}>＋ 新增母子基金組合</button>
+        <button type="button" className="chip" onClick={addDca} disabled={v.items.length >= 20 || !lists.dca.length}>＋ 新增定期定額組合</button>
+      </div>
+      <SaveBar settingKey="portfolios" value={v} dirty={JSON.stringify(v) !== JSON.stringify(saved)} dbReady={dbReady}
+        onSaved={(c) => { setSaved(c); setV(c); }} />
+    </div>
+  );
+}
