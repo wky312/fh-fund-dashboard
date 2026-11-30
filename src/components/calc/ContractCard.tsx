@@ -92,7 +92,7 @@ export default function ContractCard({ spec, name, errors, pools, onChange, onRe
       switchFeePct: s.switchFeePct, stopFeePct: s.stopFeePct, targets: s.targets };
     const defFirst = isDate(s.start) && s.type === "monthly" ? defaultFirstPay(s.start, s.payDay) : "";
     body = (
-      <CompositeFields cfg={cfg} onChange={(p) => set({ ...s, ...p })} origins={pools.origins} stocks={pools.stocks} showMonths={false} periodPlan={s.type === "composite"}
+      <CompositeFields cfg={cfg} onChange={(p) => set({ ...s, ...p })} origins={pools.origins} stocks={pools.stocks} showMonths={false} periodPlan={s.type === "composite" ? true : "monthly"}
         afterMode={<>
           {startField}
           {s.type === "monthly" && (

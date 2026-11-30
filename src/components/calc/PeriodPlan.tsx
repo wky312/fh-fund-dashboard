@@ -16,7 +16,7 @@ export type PlanPatch = Partial<Pick<Base, "initial" | "days" | "targets">>;
  * 期＝轉申購的月數；每次合計＝母基金金額 ÷（期數 × 每月次數），捨去到千元，再依比例分給 1–5 檔標的（每檔 ≥ 3,000、千元整數）。
  * 各 xxxPatch 函式回傳「要合併進設定的欄位」，由呼叫端自己 onChange（同一個事件只需呼叫一次，避免互相覆蓋）。
  */
-export function usePeriodPlan(enabled: boolean, cfg: Base, apply: (patch: PlanPatch) => void) {
+export function usePeriodPlan(enabled: boolean, cfg: Base, apply: (patch: PlanPatch) => void, monthly = false) {
   const [months, setMonths] = useState<number | null>(null); // 24 / 30 / 36；null＝自訂金額
   const [weights, setWeights] = useState<Record<string, number>>({}); // 多檔標的分配比例（手動調整後保留，金額／日數變動時按比例重算）
   const nT = cfg.targets.length, nD = cfg.days.length;
@@ -75,7 +75,9 @@ export function usePeriodPlan(enabled: boolean, cfg: Base, apply: (patch: PlanPa
             {money(cfg.initial)} ÷ {months * nD} ≈ {money(Math.round(cfg.initial / (months * nD)))}，取千元整數 → <b className="text-t1">每次合計 {money(total)}</b>
             {nT > 1 ? `（${nT} 檔標的合計，各檔 ≥ 3,000）` : ""}。
           </span>
-          {feasibleNow
+          {feasibleNow && monthly
+            ? <span className="text-t3">月月領每月還要從原始基金提撥領回金額到專戶，所以原始基金實際會比這個期數更早用完，之後改由各標的依比例提撥；這裡只是幫你快速填入每次轉入金額。</span>
+            : feasibleNow
             ? <span className="text-t3">全部轉完後原始基金約剩 {money(left)}（千元以下的零頭與不足一個單位的餘額）。加強／積極型逢低加碼，母基金可能提早轉完；停利回流的資金不計入。</span>
             : <span className="text-accent">目前金額不足：每次合計 {money(total)}，不夠每檔 3,000（{nT} 檔需 {money(3000 * nT)}）。請提高原始基金金額、減少標的或每月次數、或改選較少期數。</span>}
         </div>

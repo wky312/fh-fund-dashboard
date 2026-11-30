@@ -20,7 +20,7 @@ const money = (v: number) => `NT$${fmt(v, 0)}`;
  *  cfg.r 一律是數字（非自訂型時不使用）；afterMode：插在扣款型態之後、轉申購手續費之前。
  *  periodPlan：開啟「依期數快速設定」（24／30／36 期）— 此時約定轉申購日移到標的之前，先選日再選期數。 */
 export default function CompositeFields({ cfg, onChange, origins, stocks, afterMode, showMonths = true, periodPlan = false }: {
-  cfg: CompositeCfg; onChange: (patch: Partial<CompositeCfg>) => void; origins: CalcFund[]; stocks: CalcFund[]; afterMode?: ReactNode; showMonths?: boolean; periodPlan?: boolean;
+  cfg: CompositeCfg; onChange: (patch: Partial<CompositeCfg>) => void; origins: CalcFund[]; stocks: CalcFund[]; afterMode?: ReactNode; showMonths?: boolean; periodPlan?: boolean | "monthly";
 }) {
   const originKinds = (["balanced", "combo", "bond"] as Kind[]).filter((k) => origins.some((f) => f.kind === k));
   const perMonth = cfg.targets.reduce((s, t) => s + t.amount, 0) * cfg.days.length;
@@ -29,7 +29,7 @@ export default function CompositeFields({ cfg, onChange, origins, stocks, afterM
   const nD = cfg.days.length;
 
   // 依期數快速設定（24／30／36 期）：邏輯在 PeriodPlan，試算頁與後台共用
-  const pp = usePeriodPlan(periodPlan, cfg, (p) => onChange(p));
+  const pp = usePeriodPlan(!!periodPlan, cfg, (p) => onChange(p), periodPlan === "monthly");
   const setInitial = (v: number) => onChange(pp.initialPatch(v));
   const setDays = (d: number[]) => onChange(pp.daysPatch(d));
   const setTargets = (t: Target[]) => onChange(pp.targetsPatch(t));

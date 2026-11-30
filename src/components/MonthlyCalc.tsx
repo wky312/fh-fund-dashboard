@@ -12,6 +12,7 @@ import ResultChart from "./calc/ResultChart";
 import CompositeFields from "./calc/CompositeFields";
 import MonthlyFields, { type MonthlyForm } from "./calc/MonthlyFields";
 import TxnDetails from "./calc/TxnDetails";
+import WealthChart, { WealthSummary } from "./calc/WealthChart";
 import { addYears, MODES, resolveWindow, startFloor, type CompositeCfg } from "@/lib/composite";
 import { useMarket } from "@/lib/engine/load";
 import { validate } from "@/lib/engine/validate";
@@ -100,7 +101,7 @@ export default function MonthlyCalc({ origins, stocks, mm, latestAsof }: { origi
     <div className="flex flex-wrap items-start gap-x-12 gap-y-10">
       <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-5 border-t-2 border-t1 pt-4 lg:sticky lg:top-4">
         <h2 className="serif text-[20px] font-bold">試算條件</h2>
-        <CompositeFields cfg={cfg0} onChange={(p) => setCfg((c) => ({ ...c, ...p }))} origins={origins} stocks={stocks} showMonths={false}
+        <CompositeFields cfg={cfg0} onChange={(p) => setCfg((c) => ({ ...c, ...p }))} origins={origins} stocks={stocks} showMonths={false} periodPlan="monthly"
           afterMode={<>
             <PeriodPicker start={start} end={end} onStart={setStart} onEnd={setEnd} firstDate={floor} lastDate={lastDate} defaultEnd={latestAsof} />
             <MonthlyFields value={{ payDay, firstPay, payAmount, multiple }} onChange={onMonthly} initial={initial} defaults={{ firstPay: defFirstPay, payAmount: defPayAmount }} />
@@ -131,18 +132,22 @@ export default function MonthlyCalc({ origins, stocks, mm, latestAsof }: { origi
                 : ev.depletedOn ? <span className="text-accent"> 已用罄（專戶餘額不足一次領回），自 {ymd(ev.depletedOn)} 起領回失敗。</span>
                 : <span> 合約至試算期末仍持續中。</span>}
             </p>
+            <WealthSummary invested={st.invested} value={st.value} received={st.received} profit={st.profit} ret={st.ret} />
+
             <StatGrid items={[
-              { k: "累積投入", v: money(st.invested) },
-              { k: "期末合約現值", v: money(st.value) },
-              { k: "累計領回", v: money(st.received) },
               { k: "年化報酬率 (XIRR，含領回)", v: st.irr == null ? "—" : fmtPct(st.irr * 100), c: st.irr == null ? undefined : chgColor(st.irr) },
+              { k: "最大回檔（含已領回）", v: `${fmt(st.mdd, 1)}%` },
+              { k: "成功領回", v: `${okPay} 次${failPay > 0 ? `（失敗 ${failPay} 次）` : ""}` },
+              { k: "提撥專戶", v: `${nProv} 次` },
+              { k: "期末專戶餘額", v: money(lastAcct) },
               { k: "合約狀態", v: ev.stoppedOn ? `${ymd(ev.stoppedOn)} 停止` : ev.depletedOn ? "已用罄（專戶餘額不足一次領回）" : "持續中" },
             ]} />
-            <p className="-mt-4 text-[11px] text-t3">
-              提撥 {nProv} 次　期末專戶餘額 {money(lastAcct)}　成功領回 {okPay} 次{failPay > 0 ? `　領回失敗 ${failPay} 次` : ""}
-            </p>
 
-            <Card title="合約現值與在途資金" sub={`${ymd(res.x[0])} → ${ymd(res.x.at(-1))}`}>
+            <Card title="總資產成長（含已領回）" sub={`${ymd(res.x[0])} → ${ymd(res.x.at(-1))} · 領回的錢加回來，看整體有沒有賺`}>
+              <WealthChart x={res.x} value={res.total} transit={res.inTransit} received={res.received} invested={res.invested} />
+            </Card>
+
+            <Card title="合約現值與在途資金" sub="不含已領回的金額；領回會讓合約現值逐步下降，整體成果請看上方「總資產」">
               <ResultChart r={res} />
             </Card>
 

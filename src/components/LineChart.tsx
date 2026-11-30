@@ -12,9 +12,13 @@ const AXIS = "var(--t3)";
  * - stacked：各條線為「層」，依序疊加成堆疊面積（每層可有 fillColor），tooltip 顯示各層原值
  * - refLine：水平虛線（例如走勢比較的 100）
  */
-export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toFixed(2), zeroLine = false, refLine, fill = false, areaBase, stacked = false, capTop, capBottom }: {
+export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toFixed(2), zeroLine = false, refLine, fill = false, areaBase, stacked = false, capTop, capBottom, overlay = [], totalLabel }: {
   x: string[]; series: LSeries[]; height?: number; fmtY?: (v: number) => string; zeroLine?: boolean; refLine?: number;
   fill?: boolean; areaBase?: number; stacked?: boolean; capTop?: number; capBottom?: number;
+  /** 疊在堆疊面積上的獨立線（不參與堆疊，例如「投入本金」），納入 Y 軸範圍 */
+  overlay?: LSeries[];
+  /** stacked 時 tooltip 多顯示一列「合計」 */
+  totalLabel?: string;
 }) {
   const R = 10, T = 10, B = 24;
   const ref = useRef<SVGSVGElement>(null);
@@ -37,7 +41,7 @@ export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toF
         return s;
       }))
     : series.map((s) => s.y);
-  const vals = plot.flatMap((y) => y.filter((v): v is number => v != null));
+  const vals = [...plot, ...overlay.map((o) => o.y)].flatMap((y) => y.filter((v): v is number => v != null));
   if (n < 2 || !vals.length) return <div className="py-10 text-center text-xs text-t3">資料不足</div>;
   let lo = Math.min(...vals), hiV = Math.max(...vals);
   if (zeroLine) { lo = Math.min(lo, 0); hiV = Math.max(hiV, 0); }
@@ -92,13 +96,22 @@ export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toF
         {series.map((s, k) => (
           <path key={s.key} d={path(plot[k])} fill="none" style={{ stroke: s.color }} strokeWidth={s.width ?? 1.6} strokeOpacity={s.opacity} strokeDasharray={s.dash} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
         ))}
+        {overlay.map((o) => (
+          <path key={o.key} d={path(o.y)} fill="none" style={{ stroke: o.color }} strokeWidth={o.width ?? 1.6} strokeOpacity={o.opacity} strokeDasharray={o.dash} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        ))}
         {hi != null && <line x1={sx(hi)} x2={sx(hi)} y1={T} y2={base} style={{ stroke: "var(--t2)" }} strokeWidth="1" strokeDasharray="3 3" />}
       </svg>
       {hi != null && (
         <div className="pointer-events-none absolute top-1 z-10 min-w-[120px] border border-t1 bg-background px-2.5 py-1.5 text-[11px]"
           style={{ left: `${(sx(hi) / W) * 100}%`, transform: `translateX(${hi > n * 0.6 ? "-105%" : "8px"})` }}>
           <div className="num mb-0.5 text-t3">{x[hi].replaceAll("-", "/")}</div>
-          {series.map((s) => (
+          {stacked && totalLabel && (
+            <div className="mb-0.5 flex items-center justify-between gap-3 border-b border-line pb-0.5 font-bold">
+              <span className="text-t1">{totalLabel}</span>
+              <span className="num text-t1">{plot[plot.length - 1][hi] == null ? "—" : fmtY(plot[plot.length - 1][hi]!)}</span>
+            </div>
+          )}
+          {[...series, ...overlay].map((s) => (
             <div key={s.key} className="flex items-center justify-between gap-3">
               <span className="flex items-center gap-1.5 text-t2"><i className="inline-block h-0.5 w-3" style={{ background: s.color }} />{s.name}</span>
               <span className="num text-t1">{s.y[hi] == null ? "—" : fmtY(s.y[hi]!)}</span>
