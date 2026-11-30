@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { checkPassword, makeToken, verifyToken, tooManyFails, recordFail } from "../adminAuth";
+import { checkPassword, clearFails, failDelayMs, makeToken, recordFail, tooManyFails, verifyToken } from "../adminAuth";
 import { cleanContact, cleanFeatured, cleanPortfolios, cleanSetting, cleanUrl, DEFAULT_SETTINGS } from "../siteSettings";
 
 const ids = new Set(["03", "12", "10", "05"]);
@@ -89,11 +89,23 @@ describe("adminAuth", () => {
     process.env.ADMIN_SESSION_SECRET = "other";
     expect(verifyToken(t)).toBe(false);
   });
-  it("失敗次數限流", () => {
+  it("失敗限流依來源分開：一個來源被鎖不影響其他來源，成功後清除", () => {
     const now = Date.now();
-    expect(tooManyFails(now)).toBe(false);
-    for (let i = 0; i < 8; i++) recordFail(now);
-    expect(tooManyFails(now)).toBe(true);
-    expect(tooManyFails(now + 11 * 60_000)).toBe(false);
+    expect(tooManyFails("1.1.1.1", now)).toBe(false);
+    for (let i = 0; i < 8; i++) recordFail("1.1.1.1", now);
+    expect(tooManyFails("1.1.1.1", now)).toBe(true);
+    expect(tooManyFails("2.2.2.2", now)).toBe(false); // 攻擊者鎖自己，管理者不受影響
+    expect(tooManyFails("1.1.1.1", now + 11 * 60_000)).toBe(false); // 10 分鐘後解除
+    clearFails("1.1.1.1");
+    expect(tooManyFails("1.1.1.1", now)).toBe(false);
+  });
+  it("失敗延遲逐次加長、有上限", () => {
+    const now = Date.now();
+    expect(failDelayMs("9.9.9.9", now)).toBe(800);
+    recordFail("9.9.9.9", now); expect(failDelayMs("9.9.9.9", now)).toBe(800);
+    recordFail("9.9.9.9", now); expect(failDelayMs("9.9.9.9", now)).toBe(1600);
+    for (let i = 0; i < 6; i++) recordFail("9.9.9.9", now);
+    expect(failDelayMs("9.9.9.9", now)).toBe(8000);
+    clearFails("9.9.9.9");
   });
 });

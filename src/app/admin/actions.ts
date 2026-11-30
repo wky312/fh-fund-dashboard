@@ -1,8 +1,8 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { updateTag } from "next/cache";
-import { ADMIN_COOKIE, SESSION_SECONDS, adminConfigured, checkPassword, makeToken, recordFail, tooManyFails, verifyToken } from "@/lib/adminAuth";
+import { ADMIN_COOKIE, SESSION_SECONDS, adminConfigured, checkPassword, clearFails, failDelayMs, makeToken, recordFail, tooManyFails, verifyToken } from "@/lib/adminAuth";
 import { loadAll } from "@/lib/data";
 import { SETTINGS_TAG, writeSetting } from "@/lib/settings";
 import { SETTING_KEYS, cleanSetting, type SettingKey, type SettingsMap } from "@/lib/siteSettings";
@@ -14,13 +14,17 @@ const cookieOpts = { httpOnly: true, secure: process.env.NODE_ENV === "productio
 
 export async function login(_prev: LoginState, formData: FormData): Promise<LoginState> {
   if (!adminConfigured()) return { error: "後台尚未啟用：請先在環境變數設定 ADMIN_PASSWORD" };
-  if (tooManyFails()) return { error: "嘗試次數過多，請 10 分鐘後再試" };
+  // 依來源 IP 限流（Vercel 會把真實 IP 放在 x-forwarded-for 第一段）；不是全站共用，攻擊者無法藉此把管理者鎖在外面
+  const h = await headers();
+  const who = (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "unknown").trim().slice(0, 64);
+  if (tooManyFails(who)) return { error: "這個網路位置嘗試次數過多，請 10 分鐘後再試" };
   const pw = String(formData.get("password") ?? "");
   if (!checkPassword(pw)) {
-    recordFail();
-    await new Promise((r) => setTimeout(r, 800)); // 拖慢連續猜測
+    recordFail(who);
+    await new Promise((r) => setTimeout(r, failDelayMs(who))); // 失敗越多次等越久，拖慢連續猜測
     return { error: "密碼錯誤" };
   }
+  clearFails(who);
   (await cookies()).set(ADMIN_COOKIE, makeToken(), { ...cookieOpts, maxAge: SESSION_SECONDS });
   return {};
 }

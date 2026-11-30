@@ -35,10 +35,24 @@ export function verifyToken(token: string | undefined, now = Date.now()): boolea
   return Number.isFinite(exp) && exp * 1000 > now;
 }
 
-// 登入失敗限流（單一 server instance 內；搭配每次失敗延遲，足以擋住暴力猜測）
-const fails: number[] = [];
-export function tooManyFails(now = Date.now()): boolean {
-  while (fails.length && now - fails[0] > 10 * 60_000) fails.shift();
-  return fails.length >= 8;
+// 登入失敗限流：依「來源」（IP）分開計算，攻擊者只會鎖到自己，不會把管理者鎖在外面。
+// 同一來源 10 分鐘內失敗 8 次暫時拒絕；失敗越多次延遲越久（0.8s → 1.6s → … 最多 8s）。
+// 計數存在單一 server instance 的記憶體內，Serverless 多 instance 下只是輔助；真正的防線是夠長的管理密碼。
+const WINDOW_MS = 10 * 60_000;
+const MAX_FAILS = 8;
+const MAX_KEYS = 5000;
+const fails = new Map<string, number[]>();
+
+const recent = (key: string, now: number) => {
+  const arr = (fails.get(key) ?? []).filter((t) => now - t <= WINDOW_MS);
+  if (arr.length) fails.set(key, arr); else fails.delete(key);
+  return arr;
+};
+export const tooManyFails = (key: string, now = Date.now()): boolean => recent(key, now).length >= MAX_FAILS;
+export function recordFail(key: string, now = Date.now()): void {
+  if (fails.size >= MAX_KEYS) for (const k of fails.keys()) { if (!recent(k, now).length) fails.delete(k); if (fails.size < MAX_KEYS) break; }
+  fails.set(key, [...recent(key, now), now]);
 }
-export const recordFail = (now = Date.now()) => { fails.push(now); };
+export const clearFails = (key: string): void => { fails.delete(key); };
+/** 目前這個來源失敗後該等多久（毫秒） */
+export const failDelayMs = (key: string, now = Date.now()): number => Math.min(800 * 2 ** Math.max(0, recent(key, now).length - 1), 8000);
