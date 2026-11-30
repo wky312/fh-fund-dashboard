@@ -6,6 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: update-data
+  cancel-in-progress: false
 jobs:
   update:
     runs-on: ubuntu-latest
@@ -19,8 +22,29 @@ jobs:
       - name: Benchmark indices
         run: python scripts/fetch_benchmarks.py
       - name: Commit data
+        id: commit
         run: |
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
           git add data/nav_raw data/bench_raw public/data
-          git diff --cached --quiet || (git commit -m "data: daily update $(date -u +%F)" && git push)
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "data: daily update $(date -u +%F)"
+            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      # Vercel 的 Git 整合會擋掉機器人帳號（github-actions）推的 commit，所以資料更新後用 Vercel CLI + Token 直接部署。
+      # 需要在 GitHub → Settings → Secrets 設定 VERCEL_TOKEN（Vercel 帳號 Token）；沒設定時只略過部署、不讓排程失敗。
+      - name: Deploy to Vercel
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: team_HhrfH2w3tFKEPlwBq7URHUGR
+          VERCEL_PROJECT_ID: prj_NstmRzcN4dsc8Wv9B9ywqL6v3BKd
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::warning::VERCEL_TOKEN 尚未設定，資料已更新但網站不會自動部署（見 docs/AUTO_DEPLOY.md）"
+            exit 0
+          fi
+          npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"
