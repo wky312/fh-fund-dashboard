@@ -4,6 +4,7 @@ import { useState } from "react";
 import DayGrid from "../DayGrid";
 import FundSelect from "../FundSelect";
 import NumInput from "../NumInput";
+import { usePeriodPlan } from "../calc/PeriodPlan";
 import TargetRows from "../calc/TargetRows";
 import SaveBar from "./SaveBar";
 import type { AdminFund } from "./AdminApp";
@@ -15,6 +16,44 @@ import { KIND_LABEL } from "@/lib/types";
 const YEARS = [1, 3, 5, 10];
 const lbl = "flex flex-col gap-1.5 text-xs text-t3";
 const newId = () => `p${Date.now().toString(36)}`; // 只在按鈕事件中呼叫
+
+type Lists = { dca: AdminFund[]; origins: AdminFund[]; stocks: AdminFund[] };
+const INITIALS = [500_000, 1_000_000, 2_000_000, 3_000_000];
+
+/** 母子基金（複合投資法）欄位：與試算頁同樣的 24／30／36 期快速設定（先選扣款日，再選期數） */
+function McBody({ p, onChange, lists, opt }: { p: McPortfolio; onChange: (p: McPortfolio) => void; lists: Lists; opt: (l: AdminFund[]) => { id: string; label: string; group: string }[] }) {
+  const pp = usePeriodPlan(true, p, (patch) => onChange({ ...p, ...patch }));
+  return (
+    <>
+      <div className={lbl}>原始基金（母基金；平衡／組合／債券型，新臺幣；可輸入文字搜尋）
+        <FundSelect value={p.origin} options={opt(lists.origins)} ariaLabel="原始基金"
+          onChange={(origin) => onChange({ ...p, origin, ...pp.targetsPatch(p.targets.filter((t) => t.fund !== origin)) })} />
+      </div>
+      <div className={lbl}>原始基金首次申購金額（≥ 240,000）
+        <div className="chip-row">
+          {INITIALS.map((a) => <button key={a} type="button" aria-pressed={p.initial === a} onClick={() => onChange({ ...p, ...pp.initialPatch(a) })} className="chip num">{a / 10000} 萬</button>)}
+        </div>
+        <NumInput value={p.initial} onChange={(v) => onChange({ ...p, ...pp.initialPatch(v) })} />
+      </div>
+      <DayGrid max={31} label="① 先選約定轉申購日（可複選；預設每月 1 日）" days={p.days} onChange={(days) => onChange({ ...p, ...pp.daysPatch(days) })} />
+      {pp.node}
+      <TargetRows targets={p.targets} onChange={(targets) => onChange({ ...p, ...pp.targetsPatch(targets) })} exclude={p.origin}
+        options={lists.stocks.map((f) => ({ id: f.id, short: f.short }))} plan={pp.plan} />
+      <div className={lbl}>扣款型態
+        <div className="chip-row">
+          {MODES.map((m) => <button key={m.id} type="button" aria-pressed={p.mode === m.id} className="chip"
+            onClick={() => onChange({ ...p, mode: m.id, r: m.id === "custom" ? (p.r ?? -10) : undefined })}>{m.label}</button>)}
+        </div>
+        <span className="text-[11px]">{MODES.find((m) => m.id === p.mode)?.desc}</span>
+        {p.mode === "custom" && (
+          <label className={lbl}>跌幅門檻（%，-5 以下的整數）
+            <NumInput value={p.r ?? -10} allowNegative onChange={(r) => onChange({ ...p, r })} />
+          </label>
+        )}
+      </div>
+    </>
+  );
+}
 
 export default function PortfolioEditor({ initial, funds, dbReady }: { initial: PortfolioList; funds: AdminFund[]; dbReady: boolean }) {
   const [saved, setSaved] = useState(initial);
@@ -40,7 +79,7 @@ export default function PortfolioEditor({ initial, funds, dbReady }: { initial: 
   };
 
   const addMc = () => setV({ items: [...v.items, {
-    id: newId(), type: "mother-child", tag: "母子基金", name: "", reason: "", origin: lists.origins[0]?.id ?? "", initial: 1_000_000, days: [6], mode: "std", years: 5,
+    id: newId(), type: "mother-child", tag: "母子基金", name: "", reason: "", origin: lists.origins[0]?.id ?? "", initial: 1_000_000, days: [1], mode: "std", years: 5,
     targets: [{ fund: lists.stocks[0]?.id ?? "", amount: 10000, tp: 15 }],
   } satisfies McPortfolio] });
   const addDca = () => setV({ items: [...v.items, {
@@ -52,7 +91,7 @@ export default function PortfolioEditor({ initial, funds, dbReady }: { initial: 
     const c = { ...common, id: p.id, tag: p.tag, name: p.name, reason: p.reason, years: p.years, days: p.days };
     return type === "dca"
       ? { ...c, type: "dca", fund: lists.dca[0]?.id ?? "", amount: 10000 }
-      : { ...c, type: "mother-child", origin: lists.origins[0]?.id ?? "", initial: 1_000_000, mode: "std", targets: [{ fund: lists.stocks[0]?.id ?? "", amount: 10000, tp: 15 }] };
+      : { ...c, type: "mother-child", days: [1], origin: lists.origins[0]?.id ?? "", initial: 1_000_000, mode: "std", targets: [{ fund: lists.stocks[0]?.id ?? "", amount: 10000, tp: 15 }] };
   };
 
   return (
@@ -97,28 +136,7 @@ export default function PortfolioEditor({ initial, funds, dbReady }: { initial: 
               <DayGrid max={31} label="每月扣款日（可複選）" days={p.days} onChange={(days) => set(i, { ...p, days })} />
             </>
           ) : (
-            <>
-              <div className={lbl}>原始基金（母基金；平衡／組合／債券型，新臺幣；可輸入文字搜尋）
-                <FundSelect value={p.origin} options={opt(lists.origins)} onChange={(origin) => set(i, { ...p, origin, targets: p.targets.filter((t) => t.fund !== origin) })} ariaLabel="原始基金" />
-              </div>
-              <div className={lbl}>原始基金首次申購金額（≥ 240,000）
-                <NumInput value={p.initial} onChange={(initial) => set(i, { ...p, initial })} />
-              </div>
-              <DayGrid max={31} label="約定轉申購日（可複選）" days={p.days} onChange={(days) => set(i, { ...p, days })} />
-              <TargetRows targets={p.targets} onChange={(targets) => set(i, { ...p, targets })} exclude={p.origin} options={lists.stocks.map((f) => ({ id: f.id, short: f.short }))} />
-              <div className={lbl}>扣款型態
-                <div className="chip-row">
-                  {MODES.map((m) => <button key={m.id} type="button" aria-pressed={p.mode === m.id} className="chip"
-                    onClick={() => set(i, { ...p, mode: m.id, r: m.id === "custom" ? (p.r ?? -10) : undefined })}>{m.label}</button>)}
-                </div>
-                <span className="text-[11px]">{MODES.find((m) => m.id === p.mode)?.desc}</span>
-                {p.mode === "custom" && (
-                  <label className={lbl}>跌幅門檻（%，-5 以下的整數）
-                    <NumInput value={p.r ?? -10} allowNegative onChange={(r) => set(i, { ...p, r })} />
-                  </label>
-                )}
-              </div>
-            </>
+            <McBody p={p} onChange={(np) => set(i, np)} lists={lists} opt={opt} />
           )}
         </div>
       ))}

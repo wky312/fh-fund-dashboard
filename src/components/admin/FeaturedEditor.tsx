@@ -12,6 +12,9 @@ export default function FeaturedEditor({ initial, funds, dbReady }: { initial: F
   const [v, setV] = useState(initial);
   const used = new Set(v.items.map((i) => i.id));
   const opts = (cur: string) => funds.filter((f) => f.id === cur || !used.has(f.id)).map((f) => ({ id: f.id, label: f.short, group: f.section, hint: KIND_LABEL[f.kind] }));
+  const groupOf = (id: string) => funds.find((f) => f.id === id)?.group ?? "";
+  /** 選基金時自動帶入分類標籤；標籤是空白、或仍等於上一檔基金的分類（沒被手動改過）才會跟著換，改過的就保留 */
+  const pickFund = (i: number, id: string) => setV({ ...v, items: v.items.map((x, j) => (j !== i ? x : { ...x, id, tag: x.tag === "" || x.tag === groupOf(x.id) ? groupOf(id) : x.tag })) });
   const setItem = (i: number, p: Partial<Featured["items"][number]>) => setV({ ...v, items: v.items.map((x, j) => (j === i ? { ...x, ...p } : x)) });
   const move = (i: number, d: -1 | 1) => {
     const j = i + d;
@@ -22,7 +25,7 @@ export default function FeaturedEditor({ initial, funds, dbReady }: { initial: F
   };
   const add = () => {
     const f = funds.find((x) => !used.has(x.id));
-    if (f) setV({ ...v, items: [...v.items, { id: f.id, tag: "", reason: "" }] });
+    if (f) setV({ ...v, items: [...v.items, { id: f.id, tag: f.group, reason: "" }] });
   };
   return (
     <div className="flex flex-col gap-6">
@@ -43,9 +46,9 @@ export default function FeaturedEditor({ initial, funds, dbReady }: { initial: F
             </div>
           </div>
           <div className="flex flex-col gap-1.5 text-xs text-t3">基金（可輸入文字搜尋）
-            <FundSelect value={it.id} options={opts(it.id)} onChange={(id) => setItem(i, { id })} ariaLabel={`推薦 ${i + 1} 基金`} />
+            <FundSelect value={it.id} options={opts(it.id)} onChange={(id) => pickFund(i, id)} ariaLabel={`推薦 ${i + 1} 基金`} />
           </div>
-          <label className="flex flex-col gap-1.5 text-xs text-t3">分類標籤（例：台股高股息、全球平衡）
+          <label className="flex flex-col gap-1.5 text-xs text-t3">分類標籤（選基金時自動帶入該基金的分類，可自行修改）
             <input value={it.tag} onChange={(e) => setItem(i, { tag: e.target.value })} className="inp" maxLength={20} />
           </label>
           <label className="flex flex-col gap-1.5 text-xs text-t3">推薦理由（{it.reason.length}/600）

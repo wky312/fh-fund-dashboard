@@ -23,7 +23,7 @@ async function Gate() {
   if (!authed) return <LoginForm configured={adminConfigured()} />;
   const { rows, funds: metas } = loadAll();
   const funds: AdminFund[] = rows.map((r) => ({
-    id: r.id, short: r.short, kind: r.kind, section: r.section, ccy: r.ccy, isEtf: r.isEtf, hasSettle: metas[r.id].settle_days != null,
+    id: r.id, short: r.short, kind: r.kind, section: r.section, group: r.group, ccy: r.ccy, isEtf: r.isEtf, hasSettle: metas[r.id].settle_days != null,
   }));
   return <AdminApp funds={funds} initial={await fetchSettings()} dbReady={supabaseConfigured() && !!process.env.ADMIN_RPC_SECRET} />;
 }

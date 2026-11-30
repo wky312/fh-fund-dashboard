@@ -10,7 +10,7 @@ import { PageHead } from "../Card";
 import type { SettingsMap } from "@/lib/siteSettings";
 import type { Kind } from "@/lib/types";
 
-export type AdminFund = { id: string; short: string; kind: Kind; section: string; ccy: string | null; isEtf: boolean; hasSettle: boolean };
+export type AdminFund = { id: string; short: string; kind: Kind; section: string; group: string; ccy: string | null; isEtf: boolean; hasSettle: boolean };
 type Tab = "featured" | "portfolios" | "contact";
 const TABS: { k: Tab; label: string; href: string }[] = [
   { k: "featured", label: "推薦基金", href: "/" },
