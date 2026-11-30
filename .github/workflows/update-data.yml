@@ -47,4 +47,9 @@ jobs:
             echo "::warning::VERCEL_TOKEN 尚未設定，資料已更新但網站不會自動部署（見 docs/AUTO_DEPLOY.md）"
             exit 0
           fi
+          # 從「不含 .git 的原始碼匯出」部署：CLI 會自動帶上最後一筆 commit 的作者，而機器人作者會被 Vercel 擋（TEAM_ACCESS_REQUIRED）。
+          # 匯出後就沒有 git 資訊，部署身分就是 Token 擁有者。
+          rm -rf "$RUNNER_TEMP/site" && mkdir -p "$RUNNER_TEMP/site"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/site"
+          cd "$RUNNER_TEMP/site"
           npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"
