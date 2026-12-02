@@ -40,7 +40,7 @@ export default function FundSelect({ value, onChange, options, className = "inp"
     <div ref={box} className="relative min-w-0">
       <input type="text" role="combobox" aria-expanded={open} aria-controls={id} aria-label={ariaLabel} autoComplete="off"
         className={`${className} w-full pr-8`}
-        value={open ? q : cur?.label ?? ""} placeholder={open ? placeholder : undefined}
+        value={open ? q : cur?.label ?? ""} placeholder={open || !cur ? placeholder : undefined}
         onFocus={openList} onClick={() => !open && openList()}
         onChange={(e) => { setQ(e.target.value); setCursor(0); setOpen(true); }}
         onKeyDown={(e) => {

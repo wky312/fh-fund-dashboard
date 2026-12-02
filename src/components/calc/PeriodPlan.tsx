@@ -16,8 +16,8 @@ export type PlanPatch = Partial<Pick<Base, "initial" | "days" | "targets">>;
  * 期＝轉申購的月數；每次合計＝母基金金額 ÷（期數 × 每月次數），捨去到千元，再依比例分給 1–5 檔標的（每檔 ≥ 3,000、千元整數）。
  * 各 xxxPatch 函式回傳「要合併進設定的欄位」，由呼叫端自己 onChange（同一個事件只需呼叫一次，避免互相覆蓋）。
  */
-export function usePeriodPlan(enabled: boolean, cfg: Base, apply: (patch: PlanPatch) => void, monthly = false) {
-  const [months, setMonths] = useState<number | null>(null); // 24 / 30 / 36；null＝自訂金額
+export function usePeriodPlan(enabled: boolean, cfg: Base, apply: (patch: PlanPatch) => void, monthly = false, initialMonths: number | null = null) {
+  const [months, setMonths] = useState<number | null>(initialMonths); // 24 / 30 / 36；null＝自訂金額（initialMonths 只在元件第一次出現時生效）
   const [weights, setWeights] = useState<Record<string, number>>({}); // 多檔標的分配比例（手動調整後保留，金額／日數變動時按比例重算）
   const nT = cfg.targets.length, nD = cfg.days.length;
   const active = enabled && months !== null;

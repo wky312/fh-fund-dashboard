@@ -8,7 +8,7 @@ export const metadata = { title: "區間報酬" };
 export default function ReturnsPage() {
   const { rows, groups, latestAsof } = loadAll();
   const data: RR[] = rows.map((r) => ({
-    id: r.id, short: r.short, section: r.section, group: r.group, asof: r.m.asof,
+    id: r.id, short: r.short, code: r.code, section: r.section, group: r.group, asof: r.m.asof,
     ytd: r.m.ytd, w1: r.m.w1, m1: r.m.m1, m3: r.m.m3, y1: r.m.y1, y2: r.m.y2,
     peer: groups[r.groupIdx].peer?.avg ?? {},
   }));

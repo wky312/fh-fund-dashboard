@@ -171,6 +171,7 @@ export default function FundTable({ rows, groups, latestAsof, scaleYm, benchmark
       <div className="hidden flex-col gap-3 md:flex">
         <p className="text-xs leading-relaxed text-t3">
           色深 = 報酬相對該基金該區間正常波動的顯著程度 · 點欄位可排序 · 琥珀色日期＝淨值日比最新一天舊（海外基金 T+2）· 底色列為「基準指數」（價格指數，不含股息）
+          {view === "year" ? " · 年化波動＝近一年（還原淨值）每日報酬的標準差 × √252；數字越大代表淨值上下起伏越劇烈" : ""}
           {view === "scale" && scaleYm ? ` · 規模/單位數/受益人數為公會 ${scaleYm.slice(0, 4)}/${scaleYm.slice(4)} 月底資料` : ""}
         </p>
         <div className="overflow-x-auto overscroll-x-contain border-t-2 border-t1">

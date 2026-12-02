@@ -3,13 +3,14 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import Bars, { PeerLegend, type BarItem } from "./Bars";
 import Card from "./Card";
+import FundSelect from "./FundSelect";
 import { ColorPick, ExportButtons } from "./ChartTools";
 import LineChart from "./LineChart";
 import type { NavSeries } from "@/lib/types";
 import { chgColor, fmt, fmtPct } from "@/lib/format";
 import { resolveColor } from "@/lib/exportChart";
 
-export type RR = { id: string; short: string; section: string; group: string; asof: string; ytd: number | null; w1: number | null; m1: number | null; m3: number | null; y1: number | null; y2: number | null; peer: Partial<Record<Period, number | null>> };
+export type RR = { id: string; short: string; code: string | null; section: string; group: string; asof: string; ytd: number | null; w1: number | null; m1: number | null; m3: number | null; y1: number | null; y2: number | null; peer: Partial<Record<Period, number | null>> };
 type Period = "w1" | "m1" | "m3" | "ytd" | "y1" | "y2";
 type PK = Period | "custom";
 const PERIODS: { k: PK; label: string }[] = [
@@ -33,6 +34,7 @@ const onOrBefore = (d: string[], t: string) => { let lo = 0, hi = d.length - 1, 
 export default function RangeReturns({ rows, sections, latestAsof }: { rows: RR[]; sections: string[]; latestAsof: string }) {
   const [period, setPeriod] = useState<PK>("ytd");
   const [section, setSection] = useState("all");
+  const [q, setQ] = useState(""); // 排行榜搜尋（名稱 / 代號 / 類型）
   const [sel, setSel] = useState<string[]>([]);
   const [start, setStart] = useState(periodStart(latestAsof, "ytd")); // 上一年度最後一日，與 YTD 同口徑；非交易日時 onOrBefore 會取前一個交易日
   const [end, setEnd] = useState(latestAsof);
@@ -69,7 +71,8 @@ export default function RangeReturns({ rows, sections, latestAsof }: { rows: RR[
   }, [navs, start, end]);
 
   const items: BarItem[] = useMemo(() => {
-    const list = rows.filter((r) => section === "all" || r.section === section).map((r) => ({
+    const ql = q.trim().toLowerCase();
+    const list = rows.filter((r) => (section === "all" || r.section === section) && (!ql || `${r.short} ${r.code ?? ""} ${r.group} ${r.section}`.toLowerCase().includes(ql))).map((r) => ({
       r, v: period === "custom" ? customRet(r.id) : (r[period] as number | null),
     }));
     list.sort((a, b) => (b.v ?? -1e9) - (a.v ?? -1e9));
@@ -78,7 +81,7 @@ export default function RangeReturns({ rows, sections, latestAsof }: { rows: RR[
       checked: sel.includes(r.id), color: colorOf(r.id, sel.indexOf(r.id)),
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, section, period, sel, customRet, colorOv, hl]);
+  }, [rows, section, q, period, sel, customRet, colorOv, hl]);
 
   // 疊圖：共同日期軸（聯集、向前補值），起點 = 100
   const overlay = useMemo(() => {
@@ -125,6 +128,11 @@ export default function RangeReturns({ rows, sections, latestAsof }: { rows: RR[
 
       <div className="mt-2 grid gap-x-10 gap-y-10 lg:[grid-template-columns:minmax(0,1.8fr)_minmax(0,1fr)]">
         <Card title="走勢比較" sub="區間起點 = 100（還原淨值）· 最多 6 檔 · 點色塊可改顏色，★ 可強調單一條線" className="h-fit lg:sticky lg:top-4">
+          <div className="flex flex-col gap-1.5 text-xs text-t3">搜尋並加入比較（輸入基金名稱或代號，選到就會加進圖裡）
+            <FundSelect value="" ariaLabel="搜尋基金加入比較" className="inp inp-line" placeholder={sel.length >= 6 ? "已達 6 檔上限，請先移除一檔" : "輸入名稱搜尋，例如：高成長、中小…"}
+              options={rows.filter((r) => !sel.includes(r.id)).map((r) => ({ id: r.id, label: r.short, group: r.section, hint: r.code ?? undefined }))}
+              onChange={(id) => { if (sel.length < 6 && !sel.includes(id)) toggle(id); }} />
+          </div>
           {overlay ? (() => {
             const series = overlay.series.map((s) => {
               const idx = sel.indexOf(s.key);
@@ -160,12 +168,13 @@ export default function RangeReturns({ rows, sections, latestAsof }: { rows: RR[
               </>
             );
           })() : (
-            <div className="border-b border-line py-16 text-center text-xs text-t3">{sel.length ? "載入中…" : "勾選右側（手機為下方）基金，加入走勢比較"}</div>
+            <div className="border-b border-line py-16 text-center text-xs text-t3">{sel.length ? "載入中…" : "用上方搜尋框加入基金，或勾選右側（手機為下方）排行榜"}</div>
           )}
         </Card>
         <Card title="報酬排行" sub={period === "custom" ? `${start} → ${end}` : "點基金名稱加入比較（最多 6 檔）"}>
           {period !== "custom" && <PeerLegend />}
-          <Bars items={items} labelW={136} onToggle={toggle} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜尋基金名稱 / 代號 / 類型，再勾選加入比較" aria-label="搜尋排行榜基金" className="inp inp-line" />
+          {items.length === 0 ? <div className="border-b border-line py-10 text-center text-xs text-t3">沒有符合「{q}」的基金</div> : <Bars items={items} labelW={136} onToggle={toggle} />}
         </Card>
       </div>
     </div>

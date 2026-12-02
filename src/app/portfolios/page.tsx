@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { PageHead } from "@/components/Card";
+import { PageHead, Section } from "@/components/Card";
 import ContactCta from "@/components/ContactCta";
 import { getSettings } from "@/lib/settings";
 import { loadAll, marketFromDisk } from "@/lib/data";
@@ -42,12 +42,7 @@ async function PortfoliosBody() {
   const items = raw.items.filter((p) =>
     p.type === "dca" ? byId.has(p.fund) : byId.has(p.origin) && p.targets.every((t) => byId.has(t.fund)));
 
-  return (
-    <>
-      <PageHead eyebrow="PORTFOLIOS · 推薦組合" title="推薦組合"
-        desc="我整理的基金搭配與投入方式。每個組合都附上歷史回測摘要，點「用這個組合試算」可直接帶入設定，再依自己的金額與期間調整。" />
-      <div className="grid gap-x-12 gap-y-12 [grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))]">
-        {items.map((p) => {
+  const renderCard = (p: (typeof items)[number]) => {
           const last = latestAsof;
           let summary: React.ReactNode = null;
           let funds: { id: string; role: string }[] = [];
@@ -113,8 +108,8 @@ async function PortfoliosBody() {
           }
           return (
             <article key={p.id} className="flex min-w-0 flex-col gap-3.5 border-t-2 border-t1 pt-4">
-              <span className="text-xs font-bold tracking-[.2em] text-accent">{p.type === "dca" ? "定期定額" : "母子基金"} · {p.tag}</span>
-              <h2 className="serif text-2xl font-bold leading-snug">{p.name}</h2>
+              <span className="text-xs font-bold tracking-[.2em] text-accent">{[p.type === "dca" ? "定時定額" : "母子基金", p.tag].filter((t, i, a) => t && a.indexOf(t) === i).join(" · ")}</span>
+              <h3 className="serif text-2xl font-bold leading-snug">{p.name}</h3>
               <div className="flex flex-col">
                 {funds.map((f) => (
                   <div key={f.id} className="flex items-baseline gap-3 border-b border-line py-2 text-sm">
@@ -134,8 +129,33 @@ async function PortfoliosBody() {
               </div>
             </article>
           );
-        })}
-      </div>
+  };
+
+  // 兩個版面：複合投資法（母子基金）與定時定額，各自標題；沒有該類型的組合就不顯示該版面
+  const sections = [
+    { type: "mother-child", id: "composite", title: "複合投資法", sub: "原始基金先單筆投入，依約定日轉申購股票型標的，達停利點回流" },
+    { type: "dca", id: "dca", title: "定時定額", sub: "每月固定日期投入同一檔基金，用時間分散進場成本" },
+  ] as const;
+  const shown = sections.filter((sec) => items.some((p) => p.type === sec.type));
+
+  return (
+    <>
+      <PageHead eyebrow="PORTFOLIOS · 推薦組合" title="推薦組合"
+        desc="我整理的基金搭配與投入方式。每個組合都附上歷史回測摘要，點「用這個組合試算」可直接帶入設定，再依自己的金額與期間調整。" />
+      {shown.length > 1 && (
+        <nav className="-mt-2 mb-8 flex flex-wrap gap-2" aria-label="組合類型">
+          {shown.map((sec) => <a key={sec.id} href={`#${sec.id}`} className="chip">{sec.title}（{items.filter((p) => p.type === sec.type).length}）</a>)}
+        </nav>
+      )}
+      {shown.map((sec) => (
+        <div key={sec.id} id={sec.id} className="scroll-mt-6">
+          <Section title={sec.title} sub={sec.sub}>
+            <div className="grid gap-x-12 gap-y-12 [grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))]">
+              {items.filter((p) => p.type === sec.type).map(renderCard)}
+            </div>
+          </Section>
+        </div>
+      ))}
       <p className="mt-10 max-w-3xl text-[11px] leading-relaxed text-t3">以上為歷史淨值回測（實際單位淨值、依表單規則逐日模擬，未計手續費與稅負），僅供參考，不代表未來績效，也不構成投資建議。回測區間不同結果會有明顯差異，請於試算頁調整期間與條件後綜合判斷。</p>
     </>
   );
