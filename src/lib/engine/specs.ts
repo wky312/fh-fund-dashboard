@@ -8,7 +8,13 @@ export type MonthlySpec = Omit<CompositeSpec, "type"> & { type: "monthly"; payDa
 export type ContractSpec = LumpSpec | DcaSpec | CompositeSpec | MonthlySpec;
 
 // ---------------- 組合試算網址編解碼 ----------------
-export type PortfolioState = { end?: string; contracts: ContractSpec[] };
+/** sim：未來情境模擬的設定（y＝年數 5/10/20、a＝報酬假設 hist/cons/zero）；有值代表使用者曾執行過，重新整理時自動重跑 */
+export type SimParam = { y: 5 | 10 | 20; a: "hist" | "cons" | "zero" };
+export type PortfolioState = { end?: string; contracts: ContractSpec[]; sim?: SimParam };
+const isSim = (v: unknown): v is SimParam => {
+  const s = v as SimParam;
+  return !!s && typeof s === "object" && [5, 10, 20].includes(s.y) && ["hist", "cons", "zero"].includes(s.a);
+};
 
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -69,7 +75,11 @@ export function decodePortfolio(s: string): PortfolioState | null {
     if (j.end !== undefined && !isStr(j.end)) return null;
     const ids = j.contracts.map((c) => c.id);
     if (new Set(ids).size !== ids.length) return null;
-    return j.end === undefined ? { contracts: j.contracts } : { end: j.end, contracts: j.contracts };
+    const out: PortfolioState = j.end === undefined ? { contracts: j.contracts } : { end: j.end, contracts: j.contracts };
+    // sim 欄位格式不符時只略過該欄位，不讓整個組合失效（舊網址沒有這個欄位）
+    const sim = (j as { sim?: unknown }).sim;
+    if (isSim(sim)) out.sim = { y: sim.y, a: sim.a };
+    return out;
   } catch {
     return null;
   }

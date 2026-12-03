@@ -10,10 +10,11 @@ import ContractCard, { typeName, type FundPools } from "./calc/ContractCard";
 import ResultChart from "./calc/ResultChart";
 import TxnDetails from "./calc/TxnDetails";
 import ScenarioSummary from "./sim/ScenarioSummary";
+import FutureTab from "./sim/FutureTab";
 import { DEFAULT_STOP_FEE } from "@/lib/composite";
 import { useMarket } from "@/lib/engine/load";
 import { simulate } from "@/lib/engine/simulate";
-import { decodePortfolio, encodePortfolio, type ContractSpec } from "@/lib/engine/specs";
+import { decodePortfolio, encodePortfolio, type ContractSpec, type SimParam } from "@/lib/engine/specs";
 import { validate } from "@/lib/engine/validate";
 import { chgColor, fmt, fmtPct, ymd } from "@/lib/format";
 import { buildPools, filterEligible, fundsOf } from "@/lib/portfolioPools";
@@ -50,21 +51,22 @@ export default function PortfolioCalc({ funds, latestAsof }: { funds: CalcFund[]
     const dec = p ? decodePortfolio(p) : null;
     // 網址是外部輸入：略過引用了不存在（或不開放）基金的合約，避免引擎找不到基金
     const f = dec ? filterEligible(dec.contracts, pools) : null;
-    return { contracts: f?.kept ?? null, end: dec?.end, bad: p != null && !dec, dropped: f?.dropped ?? 0 };
+    return { contracts: f?.kept ?? null, end: dec?.end, sim: dec?.sim ?? null, bad: p != null && !dec, dropped: f?.dropped ?? 0 };
   });
   const [contracts, setContracts] = useState<ContractSpec[]>(() => init.contracts ?? [makeContract("lump", "c1")]);
   // 合約編號只增不減（刪除後也不重用）；從網址還原時接在最大編號之後
   const [seq, setSeq] = useState(() => (init.contracts ?? [{ id: "c1" }]).reduce((m, c) => Math.max(m, Number(/^c(\d+)$/.exec(c.id)?.[1] ?? 0)), 0) + 1);
   const [end, setEnd] = useState(init.end && isDate(init.end) ? init.end : latestAsof);
   const [showBy, setShowBy] = useState(true);
+  const [sim, setSim] = useState<SimParam | null>(init.sim);
 
   // 網址同步：合約或結束日改變（防抖）時 replaceState，不捲動、不觸發路由重算，重新整理或分享都能還原
   useEffect(() => {
     const t = setTimeout(() => {
-      window.history.replaceState(null, "", `${window.location.pathname}?p=${encodePortfolio({ end, contracts })}`);
+      window.history.replaceState(null, "", `${window.location.pathname}?p=${encodePortfolio(sim ? { end, contracts, sim } : { end, contracts })}${window.location.hash}`);
     }, 400);
     return () => clearTimeout(t);
-  }, [contracts, end]);
+  }, [contracts, end, sim]);
 
   const ids = useMemo(() => [...new Set(contracts.flatMap(fundsOf))].filter((id) => meta[id]), [contracts, meta]);
   const { market, error } = useMarket(ids, meta);
@@ -236,6 +238,8 @@ export default function PortfolioCalc({ funds, latestAsof }: { funds: CalcFund[]
             </Card>
 
             <ScenarioSummary contracts={dValid} market={market} funds={funds} latestAsof={latestAsof} />
+
+            <FutureTab contracts={dValid} funds={funds} latestAsof={lastDate} initial={init.sim} autoRun={!!init.sim} onSettings={setSim} />
 
             <TxnDetails title={`合併交易明細（${nTxn} 筆）`} txns={res.txns} funds={meta} contracts={Object.fromEntries(dValid.map((c) => [c.id, names[c.id] ?? c.id]))} cal={market.cal} />
 

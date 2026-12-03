@@ -1,11 +1,16 @@
 # HANDOFF — 換機從這裡開始（更新 2026-12-03）
 
 ## 最新狀態（先讀這段）
-- 線上：https://fh-invest.vercel.app（Vercel 專案 `fh-invest`；部署要手動 `vercel.cmd --prod`，Windows PowerShell 的 `vercel.ps1` 會被擋）。最新 commit：`8a90691`（歷史事件分析）。
-- ✅ 已完成並上線：Editorial 改版、`/admin` 後台（Supabase）、自動資料更新＋自動部署（見 `docs/AUTO_DEPLOY.md`）、推薦組合分「複合投資法／定時定額」、**歷史事件分析**（`/calc/events`、`/calc/events/[eventId]`，各試算頁與推薦組合卡片有精簡摘要；規則與決策見 `docs/calc-decisions.md` 最後兩節；程式在 `src/config/events.ts`、`src/lib/scenarios/`、`src/components/sim/`）
-- ⬜ **下一步：Phase 2 未來情境模擬（Bootstrap）**，尚未寫任何程式。完整計畫在 `docs/PHASE2_FUTURE_SCENARIOS.md`，從那份開始。流程：先在 localhost 給使用者看過，**使用者明說才 commit／部署**。
-- ⬜ 其他待辦：推薦基金理由仍是「（示意）」（使用者自己在 /admin 填）；基金 119/120 年化波動與 PDF 差很多（原因未明）；Vercel 後台殘留舊 Deploy Hook `data-update`（使用者自行刪除）；之後可另開「定期定額重在及早投資」的投資觀念頁（本次明確不做）。
-- 換機後：`git pull`、`npm ci`、`npm run dev`（若 dev 出現「xxx is not a function」多半是 Turbopack 舊快取，刪 `.next/dev` 重啟）。`npm test`（121 個）、`npx tsc --noEmit`、`npx eslint src` 都應全綠。
+- 線上：https://fh-invest.vercel.app（Vercel 專案 `fh-invest`；以 wky312 身分 push `main` 會由 Vercel Git 整合自動部署；機器人資料更新走 Actions + `VERCEL_TOKEN`，見 `docs/AUTO_DEPLOY.md`）。
+- ✅ 已完成並上線：Editorial 改版、`/admin` 後台（Supabase）、自動資料更新＋自動部署、推薦組合分「複合投資法／定時定額」、歷史事件分析（`/calc/events`）。
+- ✅ **2026-12-03 Phase 2 未來情境模擬（Bootstrap）完成並上線**：
+  - `/calc/portfolio` 結果區新增「未來情境模擬（非預測）」（錨點 `#future`）：期間 5/10/20 年、報酬假設 保守（預設）/歷史平均/零報酬、按「開始模擬」才跑 1,000 條路徑（Web Worker 池，桌機約 1 秒）；先講下檔的摘要句、統計列、扇形圖（可「隨機看一個情境」或看 第10/50/90 百分位情境）、第 N 年帳面虧損機率表、期末分布直方圖、跌幅卡、方法與限制、警語。設定存在網址 `?p=` 的 `sim` 欄位，重新整理自動重跑。
+  - `/portfolios` 每張卡片：「模擬未來 10 年」按鈕 → 小扇形＋一句摘要＋警語＋「看完整未來情境模擬 →」（帶入組合並自動執行）。共同歷史 <3 年的組合（目前示意的 122 高股息）顯示「暫不提供」。
+  - 程式：`src/lib/sim/`（rng、returns、bootstrap、synth、runPaths、aggregate、history、job、sim.worker、useBootstrap）、`src/components/sim/{FutureTab,FutureMini,Histogram,simFormat}`、`LineChart` 新增 `ribbons`。規則與決策（含 review 後三方討論定案的「淨值跌幅＝時間加權回檔」）見 `docs/calc-decisions.md` 最後一節；原計畫 `docs/PHASE2_FUTURE_SCENARIOS.md`。
+  - 驗證：`npm test` 138 個、`tsc`、`eslint`、`next build` 全綠；Playwright（production server）跑過卡片→完整頁自動執行、切換假設、隨機情境、重新整理還原、390px 深色、無 console 錯誤。
+- ⚠️ **對外前必送法遵**：未來情境屬前瞻性內容；法遵角度檢視另提醒「業務個人網站自製基金素材需經公司審核」、金額區間易被讀成預期報酬（已改為先列較差 1/10）、CTA 已改為先做風險屬性評估。
+- ⬜ 其他待辦：推薦基金理由仍是「（示意）」（使用者自己在 /admin 填）；基金 119/120 年化波動與 PDF 差很多（原因未明）；Vercel 後台殘留舊 Deploy Hook `data-update`（使用者自行刪除）；Phase 3 才評估用指數補齊成立較晚基金（預設關閉、需法遵同意）；可另開「定期定額重在及早投資」觀念頁。
+- 換機後：`git pull`、`npm ci`、`npm run dev`（若 dev 出現「xxx is not a function」多半是 Turbopack 舊快取，刪 `.next/dev` 重啟）。`npm test`、`npx tsc --noEmit`、`npx eslint src` 都應全綠。
 
 ---
 

@@ -10,7 +10,10 @@ import { validate } from "@/lib/engine/validate";
 import { chgColor, fmt, fmtPct, ymd } from "@/lib/format";
 import { alignLine, MODES, portfolioRun } from "@/lib/composite";
 import EventBars from "@/components/sim/EventBars";
-import { calcHref, mcCfg, scenariosHref } from "@/lib/portfolios";
+import FutureMini from "@/components/sim/FutureMini";
+import { loadCalcFunds } from "@/lib/calcFunds";
+import { encodePortfolio } from "@/lib/engine/specs";
+import { calcHref, mcCfg, portfolioFunds, portfolioToSpecs, scenariosHref } from "@/lib/portfolios";
 import { portfolioEventRows, type EventRow } from "@/lib/scenarios/portfolioEvents";
 import { recoverShort } from "@/lib/scenarios/format";
 import { KIND_LABEL } from "@/lib/types";
@@ -49,6 +52,20 @@ async function PortfoliosBody() {
     p.type === "dca" ? byId.has(p.fund) : byId.has(p.origin) && p.targets.every((t) => byId.has(t.fund)));
 
   // 各推薦組合在「主要歷史事件」的表現（伺服器端計算、快取）；先全部算好再渲染卡片
+  // 未來情境模擬（client 端按下才跑）需要的基金欄位
+  const calc = loadCalcFunds();
+  const calcById = new Map(calc.rows.filter((r) => r.m).map((r) => [r.id, calc.toFund(r)]));
+  const futureOf = (p: (typeof items)[number]) => {
+    const ids = portfolioFunds(p);
+    const fs = ids.map((id) => calcById.get(id)).filter((f) => f != null);
+    if (fs.length !== ids.length) return null;
+    // 帶到組合試算的歷史開始日：回看 years 年，但不早於各基金首筆淨值日（否則歷史試算會驗證失敗）
+    const start = [addYears(latestAsof, -p.years), ...fs.map((f) => f.navStart ?? f.inception.replace(/\//g, "-"))].reduce((a, b) => (a > b ? a : b));
+    const contracts = portfolioToSpecs(p, start);
+    const asof = fs.map((f) => f.asof).reduce((a, b) => (a < b ? a : b));
+    return { contracts, funds: fs, asof, href: `/calc/portfolio?p=${encodePortfolio({ contracts, sim: { y: 10, a: "cons" } })}#future` };
+  };
+
   const evRows = new Map<string, EventRow[]>(await Promise.all(items.map(async (p) => [p.id, await portfolioEventRows(p, latestAsof)] as const)));
 
   const renderCard = (p: (typeof items)[number]) => {
@@ -133,6 +150,7 @@ async function PortfoliosBody() {
               {thumb}
               {summary}
               <EventSummary rows={evRows.get(p.id) ?? []} href={scenariosHref(p, addYears(latestAsof, -p.years))} />
+              {(() => { const fu = futureOf(p); return fu && <FutureMini contracts={fu.contracts} funds={fu.funds} latestAsof={fu.asof} href={fu.href} />; })()}
               <p className="text-[13px] leading-[1.75] text-t2">{p.reason}</p>
               <div className="mt-auto flex flex-wrap gap-2.5 pt-1">
                 <Link href={calcHref(p)} className="btn btn-primary">用這個組合試算 →</Link>

@@ -52,3 +52,12 @@ export function useMarket(
   }, [key, funds]);
   return state.key === key ? { market: state.market, error: state.error } : { market: null, error: null };
 }
+
+/** client 端：原始日曆與淨值序列（未來情境模擬要用還原淨值 `i`），與 useMarket 共用快取 */
+export async function loadRaw(ids: string[]): Promise<{ cal: string[]; navs: Record<string, NavSeries> }> {
+  const uniq = [...new Set(ids)];
+  const [cal, ...series] = await Promise.all([loadCal(), ...uniq.map(loadNavCached)]);
+  const navs: Record<string, NavSeries> = {};
+  uniq.forEach((id, j) => { navs[id] = series[j] as NavSeries; });
+  return { cal: (cal as Calendar).d, navs };
+}

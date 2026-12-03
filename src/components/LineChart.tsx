@@ -14,8 +14,10 @@ const AXIS = "var(--t3)";
  */
 export type LMarker = { at: string; label?: string; color?: string };
 export type LBand = { from: string; to: string; color?: string };
+/** 兩條線之間的帶狀面積（例如未來情境的 P5–P95 扇形） */
+export type LRibbon = { key: string; lo: (number | null)[]; hi: (number | null)[]; color: string; opacity?: number };
 
-export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toFixed(2), zeroLine = false, refLine, fill = false, areaBase, stacked = false, capTop, capBottom, overlay = [], totalLabel, markers = [], bands = [] }: {
+export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toFixed(2), zeroLine = false, refLine, fill = false, areaBase, stacked = false, capTop, capBottom, overlay = [], totalLabel, markers = [], bands = [], ribbons = [] }: {
   x: string[]; series: LSeries[]; height?: number; fmtY?: (v: number) => string; zeroLine?: boolean; refLine?: number;
   fill?: boolean; areaBase?: number; stacked?: boolean; capTop?: number; capBottom?: number;
   /** 疊在堆疊面積上的獨立線（不參與堆疊，例如「投入本金」），納入 Y 軸範圍 */
@@ -26,6 +28,8 @@ export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toF
   markers?: LMarker[];
   /** x 軸上的底色區段（例如事件期間） */
   bands?: LBand[];
+  /** 兩條線之間的帶狀面積，畫在折線之下，納入 Y 軸範圍 */
+  ribbons?: LRibbon[];
 }) {
   const R = 10, T = 10, B = 24;
   const ref = useRef<SVGSVGElement>(null);
@@ -48,7 +52,7 @@ export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toF
         return s;
       }))
     : series.map((s) => s.y);
-  const vals = [...plot, ...overlay.map((o) => o.y)].flatMap((y) => y.filter((v): v is number => v != null));
+  const vals = [...plot, ...overlay.map((o) => o.y), ...ribbons.flatMap((r) => [r.lo, r.hi])].flatMap((y) => y.filter((v): v is number => v != null));
   if (n < 2 || !vals.length) return <div className="py-10 text-center text-xs text-t3">資料不足</div>;
   let lo = Math.min(...vals), hiV = Math.max(...vals);
   if (zeroLine) { lo = Math.min(lo, 0); hiV = Math.max(hiV, 0); }
@@ -101,6 +105,7 @@ export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toF
         {xt.map((i) => (
           <text key={i} x={sx(i)} y={height - 6} textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"} fontSize="10.5" style={{ fill: AXIS }} fontFamily="var(--font-mono)">{x[i].slice(0, 7).replace("-", "/")}</text>
         ))}
+        {ribbons.map((r) => <path key={`r${r.key}`} d={areaTo(r.hi, r.lo)} style={{ fill: r.color }} opacity={r.opacity ?? 0.18} />)}
         {stacked
           ? series.map((s, k) => <path key={`a${s.key}`} d={areaTo(plot[k], k ? plot[k - 1] : null)} style={{ fill: s.fillColor ?? s.color }} />)
           : fill && series[0] && <path d={areaTo(plot[0], null)} style={{ fill: series[0].fillColor ?? "var(--wash)" }} />}

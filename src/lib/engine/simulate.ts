@@ -39,7 +39,11 @@ function makeContract(spec: ContractSpec, m: Market, endIdx: number): Contract {
 
 const sum = (r: Record<string, number>) => Object.values(r).reduce((s, v) => s + v, 0);
 
-export function simulate(specs: ContractSpec[], end: string, m: Market): SimResult {
+/** lean：只要合併結果（未來情境模擬大量路徑用）——不記錄 byFund／byContract 序列，stats 只算 all */
+export type SimOpts = { lean?: boolean };
+
+export function simulate(specs: ContractSpec[], end: string, m: Market, opts: SimOpts = {}): SimResult {
+  const lean = !!opts.lean;
   const cal = m.cal;
   const endIdx = cal.onOrBefore(end);
   const contracts = specs.map((s) => makeContract(s, m, endIdx));
@@ -71,29 +75,36 @@ export function simulate(specs: ContractSpec[], end: string, m: Market): SimResu
     payDividends(L, m, k);
     for (const c of live) if (k >= c.startIdx) c.step(L, m, k);
 
-    const perC: Record<string, number> = {};
-    const perF: Record<string, number> = {};
-    for (const [c, f, p] of L.allPositions()) {
-      if (p.units <= 0) continue;
-      const v = p.units * m.P(f, k);
-      perC[c] = (perC[c] ?? 0) + v;
-      perF[f] = (perF[f] ?? 0) + v;
-      fundIds.add(f);
+    if (lean) {
+      let total = 0;
+      for (const [, f, p] of L.allPositions()) if (p.units > 0) total += p.units * m.P(f, k);
+      total += L.inTransit();
+      res.total.push(total);
+    } else {
+      const perC: Record<string, number> = {};
+      const perF: Record<string, number> = {};
+      for (const [c, f, p] of L.allPositions()) {
+        if (p.units <= 0) continue;
+        const v = p.units * m.P(f, k);
+        perC[c] = (perC[c] ?? 0) + v;
+        perF[f] = (perF[f] ?? 0) + v;
+        fundIds.add(f);
+      }
+      let transit = 0;
+      let total = 0;
+      for (const c of contracts) {
+        const t = L.inTransit(c.id);
+        transit += t;
+        const v = (perC[c.id] ?? 0) + t;
+        res.byContract[c.id].push(v);
+        recBy[c.id].push(L.received[c.id] ?? 0);
+        total += v;
+      }
+      for (const f of fundIds) (res.byFund[f] ??= Array(res.x.length).fill(0)).push(perF[f] ?? 0);
+      res.total.push(total);
+      res.inTransit.push(transit);
     }
-    let transit = 0;
-    let total = 0;
-    for (const c of contracts) {
-      const t = L.inTransit(c.id);
-      transit += t;
-      const v = (perC[c.id] ?? 0) + t;
-      res.byContract[c.id].push(v);
-      recBy[c.id].push(L.received[c.id] ?? 0);
-      total += v;
-    }
-    for (const f of fundIds) (res.byFund[f] ??= Array(res.x.length).fill(0)).push(perF[f] ?? 0);
     res.x.push(cal.d[k]);
-    res.total.push(total);
-    res.inTransit.push(transit);
     res.invested.push(sum(L.invested));
     res.received.push(sum(L.received));
   }
@@ -106,7 +117,7 @@ export function simulate(specs: ContractSpec[], end: string, m: Market): SimResu
   const stopsOf = (ids: Set<string>) => L.txns.filter((t) => t.tag === "stop" && ids.has(t.contract)).length;
   const allCfs: { date: string; v: number }[] = [];
   let allInv = 0, allRec = 0;
-  for (const c of contracts) {
+  for (const c of lean ? [] : contracts) {
     const line = res.byContract[c.id];
     if (!live.includes(c)) {
       res.stats[c.id] = empty();
@@ -125,6 +136,13 @@ export function simulate(specs: ContractSpec[], end: string, m: Market): SimResu
       invested: inv, value: line[line.length - 1], received: rec, cashflows: cfs, endDate,
       line: line.slice(c.startIdx - start).map((v, i) => v + recBy[c.id][c.startIdx - start + i]), stops: stopsOf(new Set([c.id])),
     });
+  }
+  if (lean) {
+    for (const c of live) {
+      allCfs.push(...(L.cashflows[c.id] ?? []));
+      allInv += L.invested[c.id] ?? 0;
+      allRec += L.received[c.id] ?? 0;
+    }
   }
   res.stats.all = makeStats({
     invested: allInv, value: res.total[res.total.length - 1], received: allRec, cashflows: allCfs, endDate,

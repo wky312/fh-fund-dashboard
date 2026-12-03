@@ -45,6 +45,8 @@ export type Txn = {
 
 export class Ledger {
   private positions = new Map<string, Position>();
+  /** [合約, 基金, 持倉] 依建立順序快取（與 positions 同步；逐日迴圈免重複切字串） */
+  private tuples: [string, string, Position][] = [];
   pending: Pending[] = [];
   cashflows: Record<string, { date: string; v: number }[]> = {};
   received: Record<string, number> = {};
@@ -58,27 +60,20 @@ export class Ledger {
     if (!p) {
       p = { units: 0, cost: 0 };
       this.positions.set(key, p);
+      this.tuples.push([c, f, p]);
     }
     return p;
   }
 
-  /** 所有持倉 [合約, 基金, 持倉] */
-  allPositions(): [string, string, Position][] {
-    const out: [string, string, Position][] = [];
-    for (const [key, p] of this.positions) {
-      const [c, f] = key.split("\u0000");
-      out.push([c, f, p]);
-    }
-    return out;
+  /** 所有持倉 [合約, 基金, 持倉]（唯讀：呼叫端只可迭代，不可修改陣列） */
+  allPositions(): readonly [string, string, Position][] {
+    return this.tuples;
   }
 
   /** 合約 c的所有持倉 [基金, 持倉] */
   positionsOf(c: string): [string, Position][] {
     const out: [string, Position][] = [];
-    for (const [key, p] of this.positions) {
-      const [cc, f] = key.split("\u0000");
-      if (cc === c) out.push([f, p]);
-    }
+    for (const [cc, f, p] of this.tuples) if (cc === c) out.push([f, p]);
     return out;
   }
 

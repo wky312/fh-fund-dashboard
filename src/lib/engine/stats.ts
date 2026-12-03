@@ -5,14 +5,23 @@ const days = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / DAY;
 export function xirr(cfs: { date: string; v: number }[]): number | null {
   if (cfs.length < 2 || !cfs.some((c) => c.v < 0) || !cfs.some((c) => c.v > 0)) return null;
   const t0 = days(cfs[0].date);
-  const f = (r: number) => cfs.reduce((s, c) => s + c.v / Math.pow(1 + r, (days(c.date) - t0) / 365), 0);
+  // 年數與金額預先算好（避免每次迭代重複解析日期）
+  const ts = cfs.map((c) => (days(c.date) - t0) / 365);
+  const vs = cfs.map((c) => c.v);
+  const f = (r: number) => {
+    const b = 1 + r;
+    let s = 0;
+    for (let i = 0; i < ts.length; i++) s += vs[i] / Math.pow(b, ts[i]);
+    return s;
+  };
   let lo = -0.99, hi = 50;
-  let flo = f(lo), fhi = f(hi);
+  let flo = f(lo);
+  const fhi = f(hi);
   if (flo * fhi > 0) return null;
   for (let k = 0; k < 200; k++) {
     const mid = (lo + hi) / 2, fm = f(mid);
-    if (Math.abs(fm) < 1e-7) return mid;
-    if (flo * fm < 0) { hi = mid; fhi = fm; } else { lo = mid; flo = fm; }
+    if (Math.abs(fm) < 1e-7 || hi - lo < 1e-12) return mid;
+    if (flo * fm < 0) { hi = mid; } else { lo = mid; flo = fm; }
   }
   return (lo + hi) / 2;
 }
