@@ -1,4 +1,15 @@
-# HANDOFF — 換機從這裡開始（2026-11-26）
+# HANDOFF — 換機從這裡開始（更新 2026-12-03）
+
+## 最新狀態（先讀這段）
+- 線上：https://fh-invest.vercel.app（Vercel 專案 `fh-invest`；部署要手動 `vercel.cmd --prod`，Windows PowerShell 的 `vercel.ps1` 會被擋）。最新 commit：`8a90691`（歷史事件分析）。
+- ✅ 已完成並上線：Editorial 改版、`/admin` 後台（Supabase）、自動資料更新＋自動部署（見 `docs/AUTO_DEPLOY.md`）、推薦組合分「複合投資法／定時定額」、**歷史事件分析**（`/calc/events`、`/calc/events/[eventId]`，各試算頁與推薦組合卡片有精簡摘要；規則與決策見 `docs/calc-decisions.md` 最後兩節；程式在 `src/config/events.ts`、`src/lib/scenarios/`、`src/components/sim/`）
+- ⬜ **下一步：Phase 2 未來情境模擬（Bootstrap）**，尚未寫任何程式。完整計畫在 `docs/PHASE2_FUTURE_SCENARIOS.md`，從那份開始。流程：先在 localhost 給使用者看過，**使用者明說才 commit／部署**。
+- ⬜ 其他待辦：推薦基金理由仍是「（示意）」（使用者自己在 /admin 填）；基金 119/120 年化波動與 PDF 差很多（原因未明）；Vercel 後台殘留舊 Deploy Hook `data-update`（使用者自行刪除）；之後可另開「定期定額重在及早投資」的投資觀念頁（本次明確不做）。
+- 換機後：`git pull`、`npm ci`、`npm run dev`（若 dev 出現「xxx is not a function」多半是 Turbopack 舊快取，刪 `.next/dev` 重啟）。`npm test`（121 個）、`npx tsc --noEmit`、`npx eslint src` 都應全綠。
+
+---
+
+# （以下為 2026-11-26 的舊交接內容，仍適用於資料管線與引擎說明）
 
 ## 目前進度
 - ✅ Phase 0：private repo `wky312/fh-fund-dashboard`
