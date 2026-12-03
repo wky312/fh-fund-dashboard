@@ -9,6 +9,7 @@ import PeriodPicker, { addYears, isDate } from "./PeriodPicker";
 import ResultChart from "./calc/ResultChart";
 import DcaFields, { unit, type DcaForm } from "./calc/DcaFields";
 import TxnDetails from "./calc/TxnDetails";
+import ScenarioSummary from "./sim/ScenarioSummary";
 import { DEFAULT_STOP_FEE } from "@/lib/composite";
 import { useMarket } from "@/lib/engine/load";
 import type { FundMetaLite } from "@/lib/engine/market";
@@ -18,7 +19,7 @@ import { validate } from "@/lib/engine/validate";
 import { chgColor, fmt, fmtPct, ymd } from "@/lib/format";
 
 /** server 傳來的基金：引擎需要的欄位＋簡稱＋該基金最新淨值日 */
-export type CalcFund = FundMetaLite & { short: string; asof: string };
+export type CalcFund = FundMetaLite & { short: string; asof: string; navStart?: string; group?: string };
 
 const money = (v: number, u: string) => `${u}${fmt(v, 0)}`;
 const isTwd = (f: CalcFund) => !f.ccy || f.ccy === "新臺幣";
@@ -33,7 +34,7 @@ export default function DcaCalc({ funds, latestAsof }: { funds: CalcFund[]; late
 
   const initial = dcaFunds.find((f) => f.id === sp.get("fund"))?.id ?? dcaFunds.find((f) => f.id === "03")?.id ?? dcaFunds[0].id;
   const [form, setForm] = useState<DcaForm>(() => ({
-    fund: initial, amount: numParam(sp.get("amount"), 10000), days: parseDays(sp.get("days"), 31) ?? [6], feePct: numParam(sp.get("fee"), 0),
+    fund: initial, amount: numParam(sp.get("amount"), 10000), days: parseDays(sp.get("days"), 31) ?? [1], feePct: numParam(sp.get("fee"), 0),
     double: sp.get("dbl") != null ? { r: numParam(sp.get("dbl"), -10) } : null,
     stop: sp.get("tp") != null
       ? { tp: numParam(sp.get("tp"), 20), to: stopFunds.find((f) => f.id === sp.get("to"))?.id ?? stopFunds[0]?.id ?? "", feePct: numParam(sp.get("tofee"), DEFAULT_STOP_FEE) }
@@ -75,6 +76,7 @@ export default function DcaCalc({ funds, latestAsof }: { funds: CalcFund[]; late
   const dIn = useDeferredValue(useMemo(() => ({ spec, endEff }), [spec, endEff]));
   const dSpec = dIn.spec;
   const dEnd = dIn.endEff;
+  const evContracts = useMemo(() => [dSpec], [dSpec]);
   const errors = useMemo(() => {
     if (!market) return [];
     if (!datesOk) return ["日期需填完整"];
@@ -146,9 +148,9 @@ export default function DcaCalc({ funds, latestAsof }: { funds: CalcFund[]; late
         {res && st && debits.length > 0 && (
           <>
             <p className="serif text-[17px] leading-[1.8] text-t2 sm:text-[20px]">
-              {fund.short}：自 {ymd(debits[0].date)} 起每月 {days.join("、")} 日各投入 {money(amount, u)}（每月 {money(amount * days.length, u)}），共 {debits.length} 次{nDbl ? `（含加倍 ${nDbl} 次）` : ""}，累積投入 <b className="text-t1">{money(st.invested, u)}</b>，
-              截至 {ymd(res.x.at(-1))} 資產 <b className="text-t1">{money(st.value, u)}</b>，
-              報酬率 <b style={{ color: chgColor(st.ret) }}>{fmtPct(st.ret)}</b>。
+              <span className="block">{fund.short}：自 {ymd(debits[0].date)} 起每月 {days.join("、")} 日各投入 {money(amount, u)}（每月 {money(amount * days.length, u)}），</span>
+              <span className="block">共投入 {debits.length} 次{nDbl ? `（含加倍 ${nDbl} 次）` : ""}，累積投入 <b className="text-t1">{money(st.invested, u)}</b></span>
+              <span className="block">截至 {ymd(res.x.at(-1))} 資產 <b className="text-t1">{money(st.value, u)}</b>，報酬率 <b style={{ color: chgColor(st.ret) }}>{fmtPct(st.ret)}</b>。</span>
             </p>
             <StatGrid items={[
               { k: "累積投入", v: money(st.invested, u) },
@@ -210,6 +212,8 @@ export default function DcaCalc({ funds, latestAsof }: { funds: CalcFund[]; late
                 </div>
               </Card>
             )}
+
+            {market && <ScenarioSummary contracts={evContracts} market={market} funds={funds} latestAsof={latestAsof} />}
 
             <TxnDetails title={`交易明細（${res.txns.length} 筆）`} txns={res.txns} funds={fundNames} cal={market?.cal} />
 

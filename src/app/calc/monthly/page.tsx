@@ -1,22 +1,16 @@
 import { Suspense } from "react";
 import MonthlyCalc from "@/components/MonthlyCalc";
-import type { CalcFund } from "@/components/DcaCalc";
 import { PageHead } from "@/components/Card";
-import { loadAll } from "@/lib/data";
+import { loadCalcFunds } from "@/lib/calcFunds";
 import { ymd } from "@/lib/format";
 import { MM_FUND } from "@/lib/monthly";
 
 export const metadata = { title: "月月領試算" };
 
 export default function MonthlyPage() {
-  const { rows, latestAsof, funds: metas } = loadAll();
+  const { rows, latestAsof, funds: metas, toFund } = loadCalcFunds();
   // 與複合投資法相同的資格；另需貨幣市場基金（專戶）有淨值
   const ok = rows.filter((r) => !r.isEtf && r.m && r.ccy === "新臺幣" && metas[r.id].settle_days != null);
-  const toFund = (r: (typeof rows)[number]): CalcFund => {
-    const m = metas[r.id];
-    return { id: m.id, name: m.name, short: m.short, kind: m.kind, ccy: m.ccy, inception: m.inception, settle_days: m.settle_days,
-      domestic: m.domestic, tw_eq_bal: m.tw_eq_bal, distributing: m.distributing, asof: r.m.asof };
-  };
   const origins = ok.filter((r) => r.kind === "balanced" || r.kind === "combo" || r.kind === "bond").map(toFund);
   const stocks = ok.filter((r) => r.kind === "stock").map(toFund);
   const mmRow = ok.find((r) => r.id === MM_FUND);

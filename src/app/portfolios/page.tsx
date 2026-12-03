@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { PageHead, Section } from "@/components/Card";
+import Thumb from "@/components/Thumb";
 import ContactCta from "@/components/ContactCta";
 import { getSettings } from "@/lib/settings";
 import { loadAll, marketFromDisk } from "@/lib/data";
@@ -8,7 +9,10 @@ import { simulate } from "@/lib/engine/simulate";
 import { validate } from "@/lib/engine/validate";
 import { chgColor, fmt, fmtPct, ymd } from "@/lib/format";
 import { alignLine, MODES, portfolioRun } from "@/lib/composite";
-import { calcHref, mcCfg } from "@/lib/portfolios";
+import EventBars from "@/components/sim/EventBars";
+import { calcHref, mcCfg, scenariosHref } from "@/lib/portfolios";
+import { portfolioEventRows, type EventRow } from "@/lib/scenarios/portfolioEvents";
+import { recoverShort } from "@/lib/scenarios/format";
 import { KIND_LABEL } from "@/lib/types";
 
 export const metadata = { title: "推薦組合" };
@@ -16,18 +20,20 @@ export const metadata = { title: "推薦組合" };
 const money = (v: number) => `NT$${fmt(v, 0)}`;
 const addYears = (iso: string, n: number) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCFullYear(d.getUTCFullYear() + n); return d.toISOString().slice(0, 10); };
 
-/** 回測縮圖：實線＝市值、虛線＝累積投入（高度 56，無座標軸） */
-function Thumb({ a, b, bDash }: { a: (number | null)[]; b: (number | null)[]; bDash?: boolean }) {
-  const w = 300, h = 56;
-  const all = [...a, ...b].filter((v): v is number => v != null);
-  if (a.length < 2 || !all.length) return null;
-  const lo = Math.min(...all), hi = Math.max(...all), r = hi - lo || 1;
-  const d = (y: (number | null)[]) => y.map((v, i) => (v == null ? "" : `${i ? "L" : "M"}${((i / (y.length - 1)) * w).toFixed(1)},${(h - 3 - ((v - lo) / r) * (h - 6)).toFixed(1)}`)).join("");
+/** 卡片內的「歷史事件表現」精簡摘要：主要事件一律全列（含尚未回本、進行中、成立前無資料），長條＝事件期間最深帳面虧損 */
+function EventSummary({ rows, href }: { rows: EventRow[]; href: string }) {
+  if (!rows.length) return null;
+  const sub = (r: EventRow) =>
+    r.status === "nodata" ? `${r.missingYear ?? "—"} 年成立，無數據`
+    : r.status === "invalid" ? "無法試算"
+    : recoverShort(r);
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="block w-full" style={{ height: h }} aria-hidden>
-      <path d={d(b)} fill="none" style={{ stroke: "var(--t3)" }} strokeWidth="1.2" strokeDasharray={bDash ? "4 3" : undefined} vectorEffect="non-scaling-stroke" />
-      <path d={d(a)} fill="none" style={{ stroke: "var(--t1)" }} strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
-    </svg>
+    <div className="flex flex-col gap-1.5 border-t border-line pt-3">
+      <h4 className="text-xs font-bold text-t1">歷史事件表現</h4>
+      <p className="text-[11px] leading-relaxed text-t3">各主要事件自高點日起依同一規則投入，長條為事件期間最深帳面虧損，文字為回本日（含尚未回本與進行中者）；可在完整分析改選進場時點</p>
+      <EventBars rows={rows.map((r) => ({ id: r.id, label: r.short, recover: sub(r), worst: r.worst, worstGain: r.worstGain, investedAtWorst: r.investedAtWorst, r36: r.r36, r60: r.r60 }))} />
+      <Link href={href} className="text-sm text-accent">看完整歷史事件分析 →</Link>
+    </div>
   );
 }
 
@@ -41,6 +47,9 @@ async function PortfoliosBody() {
   const byId = new Map(rows.map((r) => [r.id, r]));
   const items = raw.items.filter((p) =>
     p.type === "dca" ? byId.has(p.fund) : byId.has(p.origin) && p.targets.every((t) => byId.has(t.fund)));
+
+  // 各推薦組合在「主要歷史事件」的表現（伺服器端計算、快取）；先全部算好再渲染卡片
+  const evRows = new Map<string, EventRow[]>(await Promise.all(items.map(async (p) => [p.id, await portfolioEventRows(p, latestAsof)] as const)));
 
   const renderCard = (p: (typeof items)[number]) => {
           const last = latestAsof;
@@ -82,7 +91,8 @@ async function PortfoliosBody() {
             funds = [{ id: p.origin, role: `原始基金・${KIND_LABEL[byId.get(p.origin)!.kind]}` },
               ...p.targets.map((t, i) => ({ id: t.fund, role: `標的 ${i + 1}・${KIND_LABEL[byId.get(t.fund)!.kind]}` }))];
             const tpTxt = p.targets.map((t) => (t.tp == null ? "不停利" : `停利 ${t.tp}%`));
-            params = `單筆 ${money(p.initial)} 入原始基金；每月 ${p.days.join("、")} 日依「${MODES.find((m) => m.id === p.mode)!.label}」轉申購${p.targets.map((t, i) => `${byId.get(t.fund)!.short} ${money(t.amount)}（${tpTxt[i]}）`).join("、")}`;
+            params = `單筆 ${money(p.initial)} 入原始基金
+每月 ${p.days.join("、")} 日依「${MODES.find((m) => m.id === p.mode)!.label}」轉申購${p.targets.map((t, i) => `${byId.get(t.fund)!.short} ${money(t.amount)}（${tpTxt[i]}）`).join("、")}`;
             if (run && r && st && r.txns.length) {
               const origin = run.comps.find((c) => c.key === "origin")!;
               thumb = <Thumb a={r.total} b={alignLine(r.x, origin)} bDash />;
@@ -119,9 +129,10 @@ async function PortfoliosBody() {
                   </div>
                 ))}
               </div>
-              <p className="text-xs leading-relaxed text-t2">{params}</p>
+              <p className="whitespace-pre-line text-xs leading-relaxed text-t2">{params}</p>
               {thumb}
               {summary}
+              <EventSummary rows={evRows.get(p.id) ?? []} href={scenariosHref(p, addYears(latestAsof, -p.years))} />
               <p className="text-[13px] leading-[1.75] text-t2">{p.reason}</p>
               <div className="mt-auto flex flex-wrap gap-2.5 pt-1">
                 <Link href={calcHref(p)} className="btn btn-primary">用這個組合試算 →</Link>

@@ -31,6 +31,12 @@ export function loadBenchmarks(): Record<string, BenchItem> {
   try { return readJson<{ items: Record<string, BenchItem> }>(path.join(PUB, "benchmarks.json")).items; } catch { return {}; }
 }
 
+/** 各基金首筆／最後一筆淨值日（scripts/update_funds.py 產生）；檔案不存在時回空物件 */
+export type NavIndex = Record<string, { first: string; last: string }>;
+export function loadNavIndex(): NavIndex {
+  try { return readJson<NavIndex>(path.join(PUB, "nav_index.json")); } catch { return {}; }
+}
+
 export function loadNav(id: string): NavSeries {
   return readJson<NavSeries>(path.join(PUB, "nav", `${id}.json`));
 }

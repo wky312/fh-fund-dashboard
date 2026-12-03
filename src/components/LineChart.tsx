@@ -12,13 +12,20 @@ const AXIS = "var(--t3)";
  * - stacked：各條線為「層」，依序疊加成堆疊面積（每層可有 fillColor），tooltip 顯示各層原值
  * - refLine：水平虛線（例如走勢比較的 100）
  */
-export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toFixed(2), zeroLine = false, refLine, fill = false, areaBase, stacked = false, capTop, capBottom, overlay = [], totalLabel }: {
+export type LMarker = { at: string; label?: string; color?: string };
+export type LBand = { from: string; to: string; color?: string };
+
+export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toFixed(2), zeroLine = false, refLine, fill = false, areaBase, stacked = false, capTop, capBottom, overlay = [], totalLabel, markers = [], bands = [] }: {
   x: string[]; series: LSeries[]; height?: number; fmtY?: (v: number) => string; zeroLine?: boolean; refLine?: number;
   fill?: boolean; areaBase?: number; stacked?: boolean; capTop?: number; capBottom?: number;
   /** 疊在堆疊面積上的獨立線（不參與堆疊，例如「投入本金」），納入 Y 軸範圍 */
   overlay?: LSeries[];
   /** stacked 時 tooltip 多顯示一列「合計」 */
   totalLabel?: string;
+  /** 垂直標記線（例如事件的進場／高點／低點／回本日；日期不在 x 內時取之後第一個交易日，超出範圍者略過） */
+  markers?: LMarker[];
+  /** x 軸上的底色區段（例如事件期間） */
+  bands?: LBand[];
 }) {
   const R = 10, T = 10, B = 24;
   const ref = useRef<SVGSVGElement>(null);
@@ -58,6 +65,9 @@ export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toF
     return d;
   };
   const base = height - B;
+  const idxOf = (d: string) => { const i = x.findIndex((v) => v >= d); return i; }; // x 已依日期排序
+  const mk = markers.map((m) => ({ ...m, i: idxOf(m.at) })).filter((m) => m.i >= 0 && m.at <= x[n - 1] && m.at >= x[0]);
+  const bd = bands.map((b) => ({ ...b, i0: Math.max(0, idxOf(b.from) < 0 ? n : idxOf(b.from)), i1: idxOf(b.to) < 0 ? n - 1 : idxOf(b.to) })).filter((b) => b.i0 < n && b.i1 > b.i0);
   const areaY = areaBase != null ? sy(areaBase) : base; // 面積的基準線（預設圖底）
   const areaTo = (top: (number | null)[], bottom: (number | null)[] | null) => {
     const idx = top.map((v, i) => (v == null || (bottom && bottom[i] == null) ? -1 : i)).filter((i) => i >= 0);
@@ -85,6 +95,7 @@ export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toF
             <text x={L - 6} y={sy(v) + 3.5} textAnchor="end" fontSize="10.5" style={{ fill: AXIS }} fontFamily="var(--font-mono)">{ylabels[k]}</text>
           </g>
         ))}
+        {bd.map((b, k) => <rect key={`b${k}`} x={sx(b.i0)} y={T} width={sx(b.i1) - sx(b.i0)} height={base - T} style={{ fill: b.color ?? "var(--wash)" }} opacity="0.55" />)}
         {zeroLine && <line x1={L} x2={W - R} y1={sy(0)} y2={sy(0)} style={{ stroke: AXIS }} strokeDasharray="3 3" />}
         {refLine != null && <line x1={L} x2={W - R} y1={sy(refLine)} y2={sy(refLine)} style={{ stroke: AXIS }} strokeDasharray="3 3" />}
         {xt.map((i) => (
@@ -98,6 +109,12 @@ export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toF
         ))}
         {overlay.map((o) => (
           <path key={o.key} d={path(o.y)} fill="none" style={{ stroke: o.color }} strokeWidth={o.width ?? 1.6} strokeOpacity={o.opacity} strokeDasharray={o.dash} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        ))}
+        {mk.map((m, k) => (
+          <g key={`m${k}`}>
+            <line x1={sx(m.i)} x2={sx(m.i)} y1={T} y2={base} style={{ stroke: m.color ?? "var(--t2)" }} strokeWidth="1" strokeDasharray="4 3" />
+            {m.label && <text x={sx(m.i) + (m.i > n * 0.8 ? -4 : 4)} y={T + 10 + (k % 3) * 12} textAnchor={m.i > n * 0.8 ? "end" : "start"} fontSize="10.5" fontWeight="700" style={{ fill: m.color ?? "var(--t2)" }}>{m.label}</text>}
+          </g>
         ))}
         {hi != null && <line x1={sx(hi)} x2={sx(hi)} y1={T} y2={base} style={{ stroke: "var(--t2)" }} strokeWidth="1" strokeDasharray="3 3" />}
       </svg>

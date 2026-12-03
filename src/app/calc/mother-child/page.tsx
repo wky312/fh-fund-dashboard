@@ -1,21 +1,15 @@
 import { Suspense } from "react";
 import MotherChildCalc from "@/components/MotherChildCalc";
-import type { CalcFund } from "@/components/DcaCalc";
 import { PageHead } from "@/components/Card";
-import { loadAll } from "@/lib/data";
+import { loadCalcFunds } from "@/lib/calcFunds";
 import { ymd } from "@/lib/format";
 
 export const metadata = { title: "複合投資法（母子基金）試算" };
 
 export default function MotherChildPage() {
-  const { rows, latestAsof, funds: metas } = loadAll();
+  const { rows, latestAsof, funds: metas, toFund } = loadCalcFunds();
   // 原始基金＝平衡／組合／債券型；標的＝股票型；皆限新臺幣計價、非主動式 ETF、有交割天數
   const ok = rows.filter((r) => !r.isEtf && r.m && r.ccy === "新臺幣" && metas[r.id].settle_days != null);
-  const toFund = (r: (typeof rows)[number]): CalcFund => {
-    const m = metas[r.id];
-    return { id: m.id, name: m.name, short: m.short, kind: m.kind, ccy: m.ccy, inception: m.inception, settle_days: m.settle_days,
-      domestic: m.domestic, tw_eq_bal: m.tw_eq_bal, distributing: m.distributing, asof: r.m.asof };
-  };
   const origins = ok.filter((r) => r.kind === "balanced" || r.kind === "combo" || r.kind === "bond").map(toFund);
   const stocks = ok.filter((r) => r.kind === "stock").map(toFund);
   return (

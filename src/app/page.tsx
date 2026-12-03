@@ -55,7 +55,10 @@ async function HomeBody() {
                 <span className="text-xs text-t3">最新淨值 · {md(lead.r.m.asof)}</span>
                 <span className="serif text-[36px] font-bold leading-none md:text-[44px]">{fmt(lead.r.m.nav)}</span>
               </div>
-              <span className="num text-lg" style={{ color: chgColor(lead.r.m.chg_pct) }}>{fmtPct(lead.r.m.chg_pct)}</span>
+              <div className="flex flex-col items-end gap-0.5">
+                <span className="num text-lg" style={{ color: chgColor(lead.r.m.chg_pct) }}>{fmtPct(lead.r.m.chg_pct)}</span>
+                <span className="num text-[11px] text-t3">{md(lead.r.m.asof)}</span>
+              </div>
             </div>
             <AreaSpark y={leadSpark} height={150} />
             <div className="grid grid-cols-4 border-t border-line">
@@ -78,7 +81,8 @@ async function HomeBody() {
       {rest.length > 0 && (
         <section className="grid gap-x-10 gap-y-10 [grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))]">
           {rest.map(({ it, r }, k) => {
-            const spark = loadNav(r.id).i.slice(-130);
+            const nav = loadNav(r.id);
+            const spark = nav.i.slice(-130);
             return (
               <article key={r.id} className="flex flex-col gap-3 border-t border-t1 pt-3.5">
                 <div className="flex items-baseline justify-between gap-2">
@@ -93,6 +97,7 @@ async function HomeBody() {
                   </div>
                   <Sparkline y={spark} w={110} h={36} />
                 </div>
+                <span className="num -mt-1.5 text-[11px] text-t3">{md(r.m.asof)}</span>
                 <p className="text-[13px] leading-[1.75] text-t2">{it.reason}</p>
                 <div className="mt-auto grid grid-cols-3 border-t border-dotted border-line pt-2.5">
                   {([["YTD", r.m.ytd], ["一年", r.m.y1], ["三月", r.m.m3]] as const).map(([l, v]) => (
@@ -123,7 +128,7 @@ async function HomeBody() {
         <RankingBoard rows={rankRows} total={rows.length} latestAsof={latestAsof} />
       </section>
 
-      <p className="-mt-4 max-w-3xl text-xs leading-relaxed text-t3">{SITE.tagline}。點進基金可看完整淨值走勢、區間報酬與風險指標。</p>
+      <p className="-mt-4 max-w-3xl text-xs leading-relaxed text-t3">{SITE.tagline}。點進基金可看完整淨值走勢、區間報酬與風險指標。<br />淨值日與漲跌日：國內基金淨值通常於交易日下午公告、海外基金多為 T+1～T+2 日，各基金的最新淨值日可能不同；卡片上標示的日期是各基金自己的淨值日，漲跌也是該日相對前一個淨值日的變化。</p>
     </div>
   );
 }

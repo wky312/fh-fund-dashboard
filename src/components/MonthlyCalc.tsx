@@ -12,6 +12,7 @@ import ResultChart from "./calc/ResultChart";
 import CompositeFields from "./calc/CompositeFields";
 import MonthlyFields, { type MonthlyForm } from "./calc/MonthlyFields";
 import TxnDetails from "./calc/TxnDetails";
+import ScenarioSummary from "./sim/ScenarioSummary";
 import WealthChart, { WealthSummary } from "./calc/WealthChart";
 import { addYears, MODES, resolveWindow, startFloor, type CompositeCfg } from "@/lib/composite";
 import { useMarket } from "@/lib/engine/load";
@@ -34,7 +35,7 @@ export default function MonthlyCalc({ origins, stocks, mm, latestAsof }: { origi
       ...parsed.cfg,
       origin: origins.find((f) => f.id === parsed.cfg.origin)?.id ?? origins.find((f) => f.id === "12")?.id ?? origins[0].id,
       r: parsed.cfg.r ?? -10,
-      targets: ok.length ? ok : [{ fund: stocks.find((f) => f.id === "03")?.id ?? stocks[0].id, amount: 10000, tp: 15 }],
+      targets: ok.length ? ok : [{ fund: stocks.find((f) => f.id === "03")?.id ?? stocks[0].id, amount: 33000, tp: 15 }],
     };
   });
   const { origin: originId, initial, days, mode, targets } = cfg0;
@@ -84,6 +85,8 @@ export default function MonthlyCalc({ origins, stocks, mm, latestAsof }: { origi
     try { return runMonthly(market, dIn.cfg, dIn.startEff, dIn.endEff); } catch { return null; }
   }, [market, dIn, errors, datesOk]);
   const res = run?.res;
+  const evContracts = useMemo(() => (run ? [run.spec] : []), [run]);
+  const allFunds = useMemo(() => [...origins, ...stocks, mm], [origins, stocks, mm]);
   const st = res ? res.stats[run!.spec.id] : null;
   const ev = res ? res.events[run!.spec.id] : undefined;
   const payouts = useMemo(() => (res ? res.txns.filter((t) => t.tag === "payout") : []), [res]);
@@ -122,15 +125,16 @@ export default function MonthlyCalc({ origins, stocks, mm, latestAsof }: { origi
         {run && res && st && ev && res.txns.length > 0 && (
           <>
             <p className="serif text-[17px] leading-[1.8] text-t2 sm:text-[20px]">
-              {ymd(res.x[0])} 起將 <b className="text-t1">{money(initial)}</b> 單筆投入「{origin.short}」，每月 {days.join("、")} 日依「{modeInfo.label}」轉申購{" "}
-              {targets.map((t) => meta[t.fund].short).join("、")}，並提撥到「{mm.short}」專戶，自 {ymd(ev.firstPayDate)} 起每月 {payDay} 日領回 <b className="text-t1">{money(payAmount)}</b>。
-              期間共成功領回 <b className="text-t1">{okPay}</b> 次、累計 <b className="text-t1">{money(st.received)}</b>
-              {failPay > 0 && <>，領回失敗 <b className="text-accent">{failPay}</b> 次</>}
-              ；截至 {ymd(res.x.at(-1))} 合約現值 <b className="text-t1">{money(st.value)}</b>，年化報酬率{" "}
-              <b style={{ color: st.irr == null ? undefined : chgColor(st.irr) }}>{st.irr == null ? "—" : fmtPct(st.irr * 100)}</b>。
-              {ev.stoppedOn ? <span className="text-accent"> 已因連續三次領回失敗，於 {ymd(ev.stoppedOn)} 停止合約。</span>
-                : ev.depletedOn ? <span className="text-accent"> 已用罄（專戶餘額不足一次領回），自 {ymd(ev.depletedOn)} 起領回失敗。</span>
-                : <span> 合約至試算期末仍持續中。</span>}
+              <span className="block">{ymd(res.x[0])} 起將 <b className="text-t1">{money(initial)}</b> 單筆投入「{origin.short}」，每月 {days.join("、")} 日依「{modeInfo.label}」轉申購{" "}
+              {targets.map((t) => meta[t.fund].short).join("、")}，</span>
+              <span className="block">並提撥到「{mm.short}」專戶，自 {ymd(ev.firstPayDate)} 起每月 {payDay} 日領回 <b className="text-t1">{money(payAmount)}</b>。</span>
+              <span className="block">期間共成功領回 <b className="text-t1">{okPay}</b> 次、累計 <b className="text-t1">{money(st.received)}</b>
+              {failPay > 0 && <>，領回失敗 <b className="text-accent">{failPay}</b> 次</>}。</span>
+              <span className="block">截至 {ymd(res.x.at(-1))} 合約現值 <b className="text-t1">{money(st.value)}</b>，年化報酬率{" "}
+              <b style={{ color: st.irr == null ? undefined : chgColor(st.irr) }}>{st.irr == null ? "—" : fmtPct(st.irr * 100)}</b>。</span>
+              {ev.stoppedOn ? <span className="block text-accent">已因連續三次領回失敗，於 {ymd(ev.stoppedOn)} 停止合約。</span>
+                : ev.depletedOn ? <span className="block text-accent">已用罄（專戶餘額不足一次領回），自 {ymd(ev.depletedOn)} 起領回失敗。</span>
+                : <span className="block">合約至試算期末仍持續中。</span>}
             </p>
             <WealthSummary invested={st.invested} value={st.value} received={st.received} profit={st.profit} ret={st.ret} />
 
@@ -188,6 +192,8 @@ export default function MonthlyCalc({ origins, stocks, mm, latestAsof }: { origi
               )}
               <p className="text-[11px] leading-relaxed text-t3">領回日專戶餘額不足領回金額即為失敗，連續三次失敗且已無持有部位時合約停止。</p>
             </Card>
+
+            {market && evContracts.length > 0 && <ScenarioSummary contracts={evContracts} market={market} funds={allFunds} latestAsof={latestAsof} />}
 
             <TxnDetails title={`交易明細（${res.txns.length} 筆）`} txns={res.txns} funds={fundNames} cal={market?.cal} />
 

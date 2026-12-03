@@ -73,6 +73,7 @@ def main():
                     print("連續 5 檔失敗，疑似被擋，中止（保留舊資料）"); break
     # 重建輸出（只用有快取的）
     (PUB / "nav").mkdir(parents=True, exist_ok=True)
+    nav_index = {}
     funds_out, cal = {}, set()
     for fid, meta in uni["funds"].items():
         raw = load_raw(fid)
@@ -87,9 +88,11 @@ def main():
         if dv:
             out["dv"] = dv
         json.dump(out, open(PUB / f"nav/{fid}.json", "w"), separators=(",", ":"))
+        nav_index[fid] = {"first": out["d"][0], "last": out["d"][-1]}  # 歷史事件回測用：各基金首筆淨值日
         if meta.get("domestic") and meta.get("ccy") == "新臺幣" and meta.get("url_kind") == "fund":
             cal.update(out["d"])
     json.dump({"d": sorted(cal)}, open(PUB / "calendar.json", "w"), separators=(",", ":"))
+    json.dump(nav_index, open(PUB / "nav_index.json", "w"), separators=(",", ":"))
     json.dump({"generated_at": dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(timespec="seconds"),
                "universe": uni, "metrics": funds_out},
               open(PUB / "funds.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))

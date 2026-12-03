@@ -2,6 +2,16 @@
 import type { ContractSpec } from "./engine/specs";
 import { MM_FUND } from "./monthly";
 
+/** 合約用到的所有基金（月月領另含貨幣市場基金專戶） */
+export function fundsOf(c: ContractSpec): string[] {
+  switch (c.type) {
+    case "lump": return [c.fund];
+    case "dca": return c.stop ? [c.fund, c.stop.to] : [c.fund];
+    case "composite": return [c.origin, ...c.targets.map((t) => t.fund)];
+    default: return [c.origin, ...c.targets.map((t) => t.fund), MM_FUND];
+  }
+}
+
 export type PoolFund = { id: string; kind: string; ccy: string | null; distributing: boolean; settle_days: number | null };
 export type Pools<F extends PoolFund = PoolFund> = { all: F[]; dca: F[]; stop: F[]; origins: F[]; stocks: F[] };
 

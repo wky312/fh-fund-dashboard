@@ -10,6 +10,7 @@ import PeriodPicker, { isDate } from "./PeriodPicker";
 import ResultChart from "./calc/ResultChart";
 import CompositeFields from "./calc/CompositeFields";
 import TxnDetails from "./calc/TxnDetails";
+import ScenarioSummary from "./sim/ScenarioSummary";
 import { addYears, alignLine, MODES, parseCompositeParams, resolveWindow, runComposite, specFromCfg, startFloor, stopRecords, type CompositeCfg } from "@/lib/composite";
 import { useMarket } from "@/lib/engine/load";
 import { validate } from "@/lib/engine/validate";
@@ -29,7 +30,7 @@ export default function MotherChildCalc({ origins, stocks, latestAsof }: { origi
       ...parsed.cfg,
       origin: origins.find((f) => f.id === parsed.cfg.origin)?.id ?? origins.find((f) => f.id === "12")?.id ?? origins[0].id,
       r: parsed.cfg.r ?? -10,
-      targets: ok.length ? ok : [{ fund: stocks.find((f) => f.id === "03")?.id ?? stocks[0].id, amount: 10000, tp: 15 }],
+      targets: ok.length ? ok : [{ fund: stocks.find((f) => f.id === "03")?.id ?? stocks[0].id, amount: 33000, tp: 15 }],
     };
   });
   const { origin: originId, initial, days, mode, targets } = cfg;
@@ -62,6 +63,8 @@ export default function MotherChildCalc({ origins, stocks, latestAsof }: { origi
     try { return runComposite(market, dIn.cfg, dIn.startEff, dIn.endEff); } catch { return null; }
   }, [market, dIn, errors, datesOk]);
   const res = run?.res;
+  const evContracts = useMemo(() => (run ? [run.spec] : []), [run]);
+  const allFunds = useMemo(() => [...origins, ...stocks], [origins, stocks]);
   const st = res ? res.stats[run!.spec.id] : null;
   const stops = useMemo(() => (res ? stopRecords(res.txns, originId) : []), [res, originId]);
   const exhaustedOn = res ? res.events[run!.spec.id]?.exhaustedOn : undefined;
@@ -108,11 +111,12 @@ export default function MotherChildCalc({ origins, stocks, latestAsof }: { origi
         {run && res && st && res.txns.length > 0 && (
           <>
             <p className="serif text-[17px] leading-[1.8] text-t2 sm:text-[20px]">
-              {ymd(res.x[0])} 起將 <b className="text-t1">{money(initial)}</b> 單筆投入「{origin.short}」，每月 {days.join("、")} 日依「{modeInfo.label}」轉申購{" "}
-              {targets.map((t) => `${meta[t.fund].short}（每次約當 ${money(t.amount)}${t.tp == null ? "，不停利" : `，停利 ${t.tp}%`}）`).join("、")}，共轉換 {nSwitch} 筆。
-              截至 {ymd(res.x.at(-1))} 總資產 <b className="text-t1">{money(st.value)}</b>，報酬率 <b style={{ color: chgColor(st.ret) }}>{fmtPct(st.ret)}</b>
-              {hasStop && <>，期間停利 <b className="text-t1">{st.stops}</b> 次</>}。
-              {exhaustedOn && <span className="text-accent"> 原始基金自 {ymd(exhaustedOn)} 起首次不足以支應約定轉申購（之後依剩餘價值比例轉出；停利資金回流後恢復）。</span>}
+              <span className="block">{ymd(res.x[0])} 起將 <b className="text-t1">{money(initial)}</b> 單筆投入「{origin.short}」，</span>
+              <span className="block">每月 {days.join("、")} 日依「{modeInfo.label}」轉申購{" "}
+              {targets.map((t) => `${meta[t.fund].short}（每次約當 ${money(t.amount)}${t.tp == null ? "，不停利" : `，停利 ${t.tp}%`}）`).join("、")}，共轉換 {nSwitch} 筆。</span>
+              <span className="block">截至 {ymd(res.x.at(-1))} 總資產 <b className="text-t1">{money(st.value)}</b>，報酬率 <b style={{ color: chgColor(st.ret) }}>{fmtPct(st.ret)}</b>
+              {hasStop && <>，期間停利 <b className="text-t1">{st.stops}</b> 次</>}。</span>
+              {exhaustedOn && <span className="block text-accent">原始基金自 {ymd(exhaustedOn)} 起首次不足以支應約定轉申購（之後依剩餘價值比例轉出；停利資金回流後恢復）。</span>}
             </p>
             <StatGrid items={[
               { k: "累積投入", v: money(st.invested) },
@@ -179,6 +183,8 @@ export default function MotherChildCalc({ origins, stocks, latestAsof }: { origi
                 )}
               </Card>
             )}
+
+            {market && evContracts.length > 0 && <ScenarioSummary contracts={evContracts} market={market} funds={allFunds} latestAsof={latestAsof} />}
 
             <TxnDetails title={`交易明細（${res.txns.length} 筆）`} txns={res.txns} funds={fundNames} cal={market?.cal} />
 

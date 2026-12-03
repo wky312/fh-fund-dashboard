@@ -104,7 +104,7 @@ export function parseTargets(t: string | null): Target[] | null {
     const [fund, amount, tp] = part.split(":");
     if (!fund) continue;
     const a = Number(amount);
-    out.push({ fund, amount: Number.isFinite(a) && a > 0 ? a : 10000, tp: tp === "none" || tp == null || tp === "" ? null : Number.isFinite(Number(tp)) ? Number(tp) : null });
+    out.push({ fund, amount: Number.isFinite(a) && a > 0 ? a : 33000, tp: tp === "none" || tp == null || tp === "" ? null : Number.isFinite(Number(tp)) ? Number(tp) : null });
   }
   return out.length ? out.slice(0, 5) : null;
 }
@@ -115,11 +115,11 @@ export type ParsedParams = { cfg: Omit<CompositeCfg, "origin"> & { origin: strin
 export function parseCompositeParams(get: (k: string) => string | null, parseDays: (v: string | null) => number[] | null): ParsedParams {
   const tpRaw = get("tp");
   const legacyTp = tpRaw === "none" ? null : Number(tpRaw) > 0 ? Number(tpRaw) : 15;
-  const targets = parseTargets(get("t")) ?? [{ fund: get("child") ?? "03", amount: num(get("per"), 10000), tp: legacyTp }];
+  const targets = parseTargets(get("t")) ?? [{ fund: get("child") ?? "03", amount: num(get("per"), 33000), tp: legacyTp }];
   const mode = (["std", "enh", "agg", "custom"] as const).find((m) => m === get("mode")) ?? "std";
   return {
     cfg: {
-      origin: get("origin") ?? get("mother"), initial: num(get("initial"), 1_000_000), days: parseDays(get("days")) ?? [6],
+      origin: get("origin") ?? get("mother"), initial: num(get("initial"), 1_000_000), days: parseDays(get("days")) ?? [1],
       mode, r: mode === "custom" ? num(get("r"), -10) : undefined,
       feePct: num(get("fee"), 0), switchFeePct: num(get("sfee"), 0), stopFeePct: num(get("tfee"), DEFAULT_STOP_FEE), targets,
     },

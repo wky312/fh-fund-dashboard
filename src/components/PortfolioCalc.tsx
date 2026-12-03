@@ -9,27 +9,18 @@ import { addYears, isDate } from "./PeriodPicker";
 import ContractCard, { typeName, type FundPools } from "./calc/ContractCard";
 import ResultChart from "./calc/ResultChart";
 import TxnDetails from "./calc/TxnDetails";
+import ScenarioSummary from "./sim/ScenarioSummary";
 import { DEFAULT_STOP_FEE } from "@/lib/composite";
 import { useMarket } from "@/lib/engine/load";
 import { simulate } from "@/lib/engine/simulate";
 import { decodePortfolio, encodePortfolio, type ContractSpec } from "@/lib/engine/specs";
 import { validate } from "@/lib/engine/validate";
 import { chgColor, fmt, fmtPct, ymd } from "@/lib/format";
-import { buildPools, filterEligible } from "@/lib/portfolioPools";
+import { buildPools, filterEligible, fundsOf } from "@/lib/portfolioPools";
 import { defaultFirstPay, defaultPayAmount, MM_FUND } from "@/lib/monthly";
 
 const money = (v: number) => fmt(v, 0);
 const COLORS = ["#4A7FA7", "#8A8F3C", "#9266A6", "#C27B3E", "#3F9C94", "#A65E6B", "#6B7FD7", "#B0A030"];
-
-/** 該合約用到的所有基金（月月領另含貨幣市場基金專戶） */
-export function fundsOf(c: ContractSpec): string[] {
-  switch (c.type) {
-    case "lump": return [c.fund];
-    case "dca": return c.stop ? [c.fund, c.stop.to] : [c.fund];
-    case "composite": return [c.origin, ...c.targets.map((t) => t.fund)];
-    default: return [c.origin, ...c.targets.map((t) => t.fund), MM_FUND];
-  }
-}
 
 export default function PortfolioCalc({ funds, latestAsof }: { funds: CalcFund[]; latestAsof: string }) {
   const sp = useSearchParams();
@@ -41,13 +32,13 @@ export default function PortfolioCalc({ funds, latestAsof }: { funds: CalcFund[]
   const defaultStart = (...ids: string[]) => ids.reduce((s, id) => (meta[id] && meta[id].inception.replace(/\//g, "-") > s ? meta[id].inception.replace(/\//g, "-") : s), addYears(latestAsof, -3));
   const makeContract = (type: ContractSpec["type"], id: string): ContractSpec => {
     const origin = (pools.origins.find((f) => f.id === "12") ?? pools.origins[0])?.id ?? "";
-    const target = { fund: (pools.stocks.find((f) => f.id === "03") ?? pools.stocks[0])?.id ?? "", amount: 10000, tp: 15 };
+    const target = { fund: (pools.stocks.find((f) => f.id === "03") ?? pools.stocks[0])?.id ?? "", amount: 33000, tp: 15 }; // 100 萬 ÷ 30 期，取千元整數
     switch (type) {
       case "lump": return { type, id, start: defaultStart(stock0.id), fund: stock0.id, amount: 100_000, feePct: 0 };
-      case "dca": return { type, id, start: defaultStart(stock0.id), fund: stock0.id, amount: 10000, days: [6], feePct: 0, double: null, stop: null };
+      case "dca": return { type, id, start: defaultStart(stock0.id), fund: stock0.id, amount: 10000, days: [1], feePct: 0, double: null, stop: null };
       default: {
         const start = defaultStart(origin, target.fund, ...(type === "monthly" ? [MM_FUND] : []));
-        const base = { id, start, origin, initial: 1_000_000, feePct: 0, days: [6], mode: "std" as const, switchFeePct: 0, stopFeePct: DEFAULT_STOP_FEE, targets: [target] };
+        const base = { id, start, origin, initial: 1_000_000, feePct: 0, days: [1], mode: "std" as const, switchFeePct: 0, stopFeePct: DEFAULT_STOP_FEE, targets: [target] };
         return type === "composite" ? { ...base, type }
           : { ...base, type, payDay: 1, firstPay: defaultFirstPay(start, 1), payAmount: defaultPayAmount(1_000_000), multiple: 6 };
       }
@@ -187,10 +178,10 @@ export default function PortfolioCalc({ funds, latestAsof }: { funds: CalcFund[]
         {market && res && all && nTxn > 0 && (
           <>
             <p className="serif text-[17px] leading-[1.8] text-t2 sm:text-[20px]">
-              共 <b className="text-t1">{dValid.length}</b> 筆合約，{ymd(res.x[0])} 至 {ymd(res.x.at(-1))}，累積投入 <b className="text-t1">{money(all.invested)}</b>，
-              期末總值（含在途）<b className="text-t1">{money(all.value)}</b>
-              {all.received > 0 && <>，已領回現金 <b className="text-t1">{money(all.received)}</b></>}，
-              損益 <b style={{ color: chgColor(all.profit) }}>{all.profit >= 0 ? "+" : ""}{money(all.profit)}</b>（<b style={{ color: chgColor(all.ret) }}>{fmtPct(all.ret)}</b>）。
+              <span className="block">共 <b className="text-t1">{dValid.length}</b> 筆合約，{ymd(res.x[0])} 至 {ymd(res.x.at(-1))}，</span>
+              <span className="block">累積投入 <b className="text-t1">{money(all.invested)}</b>，期末總值（含在途）<b className="text-t1">{money(all.value)}</b>
+              {all.received > 0 && <>，已領回現金 <b className="text-t1">{money(all.received)}</b></>}，</span>
+              <span className="block">損益 <b style={{ color: chgColor(all.profit) }}>{all.profit >= 0 ? "+" : ""}{money(all.profit)}</b>（<b style={{ color: chgColor(all.ret) }}>{fmtPct(all.ret)}</b>）。</span>
             </p>
             <StatGrid items={[
               { k: "累積投入", v: money(all.invested) },
@@ -243,6 +234,8 @@ export default function PortfolioCalc({ funds, latestAsof }: { funds: CalcFund[]
               </div>
               <p className="text-[11px] leading-relaxed text-t3">已領回＝配息現金＋月月領領回金額。最大回檔各合約自其開始日起算；合併列為整體總值曲線的最大回檔。</p>
             </Card>
+
+            <ScenarioSummary contracts={dValid} market={market} funds={funds} latestAsof={latestAsof} />
 
             <TxnDetails title={`合併交易明細（${nTxn} 筆）`} txns={res.txns} funds={meta} contracts={Object.fromEntries(dValid.map((c) => [c.id, names[c.id] ?? c.id]))} cal={market.cal} />
 
