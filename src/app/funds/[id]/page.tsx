@@ -49,7 +49,7 @@ async function FundBody({ params }: PageProps<"/funds/[id]">) {
   const stats: [string, string][] = [
     ["風險等級", meta.rr ?? "—"], ["計價幣別", meta.ccy ?? "—"], ["成立日", meta.inception],
     ["經理費", meta.mgmt_fee ?? "—"], ["保管費", meta.custody_fee ?? "—"], ["基金經理人", mgr || "—"],
-    ["成立以來年化", fmtPct(m.cagr ?? null)], ["近一年年化波動（日報酬標準差×√252）", m.vol == null ? "—" : `${fmt(m.vol, 1)}%`],
+    ["成立以來年化", fmtPct(m.cagr ?? null)], ["年化波動 近1年／近5年／成立以來", [m.vol, m.vol5, m.vol_all].map((v) => (v == null ? "—" : `${fmt(v, 1)}%`)).join("／")],
     ["最高淨值", `${fmt(m.high_nav)}（${ymd(m.high_date)}）`], ["高點至今", fmtPct(m.dd_from_high)],
     ...(r.scale ? ([[`規模（公會 ${r.scale.ym.slice(0, 4)}/${r.scale.ym.slice(4)}）`, `${yi(r.scale.scale_twd)} 億`], ["單位數", `${mn(r.scale.units)} 百萬`]] as [string, string][]) : []),
   ];

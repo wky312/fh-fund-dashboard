@@ -7,6 +7,8 @@ export type Metrics = {
   years: Record<string, number>;
   high_nav: number; high_date: string; dd_from_high: number; dd_from_high_raw: number;
   cagr?: number; vol?: number;
+  /** 近五年年化波動（未滿五年取成立以來，vol5_from＝實際起點）；vol_all＝成立以來 */
+  vol5?: number; vol5_from?: string; vol_all?: number;
 };
 export type FundMeta = {
   id: string; name: string; short: string; code: string | null; rr: string | null; ccy: string | null;

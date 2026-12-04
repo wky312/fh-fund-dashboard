@@ -84,9 +84,24 @@ def compute(series, inception: dt.date | None = None, use_adj=True, rnd=True):
     if days > 365:
         out["cagr"] = ((idx[last_i] / idx[0]) ** (365.25 / (last_d - dates[0]).days) - 1) * 100
     # 近一年年化波動（日報酬標準差 × √252）。內部 PDF 口徑未知，實測約為本算法的 0.96 倍，見 docs/DATA_NOTES.md
-    i0 = _on_or_before(dates, _shift_months(last_d, 12))
-    if i0 is not None and last_i - i0 > 20:
+    def ann_vol(i0):
+        if i0 is None or last_i - i0 <= 20:
+            return None
         rets = [idx[i] / idx[i - 1] - 1 for i in range(i0 + 1, last_i + 1)]  # 簡單日報酬（較接近內部 PDF）
         mu = sum(rets) / len(rets)
-        out["vol"] = math.sqrt(sum((r - mu) ** 2 for r in rets) / (len(rets) - 1)) * math.sqrt(252) * 100
+        return math.sqrt(sum((r - mu) ** 2 for r in rets) / (len(rets) - 1)) * math.sqrt(252) * 100
+
+    v = ann_vol(_on_or_before(dates, _shift_months(last_d, 12)))
+    if v is not None:
+        out["vol"] = v  # 近一年（熱力格配色與 PDF 比對沿用）
+    # 近五年年化波動（基金總覽顯示用）；成立未滿五年則取成立以來，vol5_from 記錄實際起點
+    i5 = _on_or_before(dates, _shift_months(last_d, 60))
+    long_enough = (last_d - dates[0]).days >= 365  # 未滿一年的樣本太短，不給長天期波動
+    i5 = 0 if i5 is None else i5
+    v5 = ann_vol(i5) if long_enough else None
+    if v5 is not None:
+        out["vol5"], out["vol5_from"] = v5, dates[i5].isoformat()
+    va = ann_vol(0) if long_enough else None
+    if va is not None:
+        out["vol_all"] = va  # 成立以來（有淨值以來）
     return out
