@@ -7,7 +7,7 @@ import { toLite } from "./parts";
 import { prob, wan } from "./simFormat";
 import { toFundInfo, type FundInfo } from "@/lib/engine/market";
 import type { ContractSpec } from "@/lib/engine/specs";
-import { DOWN, fmt } from "@/lib/format";
+import { DOWN, fmt, UP } from "@/lib/format";
 import { fundsOf } from "@/lib/portfolioPools";
 import type { SimSummary } from "@/lib/sim/aggregate";
 import { DEFAULT_SIM } from "@/lib/sim/job";
@@ -33,7 +33,7 @@ export default function FutureMini({ contracts, funds, latestAsof, href }: { con
       <h4 className="text-xs font-bold text-t1">未來情境模擬（非預測）</h4>
       {state.status === "idle" && (
         <>
-          <p className="text-[11px] leading-relaxed text-t3">用這組基金的真實歷史漲跌隨機重組 {N_MINI} 種未來 {Y} 年走勢，先看低於本金的機率與可能的跌幅。</p>
+          <p className="text-[11px] leading-relaxed text-t3">用這組基金的真實歷史漲跌隨機重組 {N_MINI} 種未來 {Y} 年走勢，看看賺錢的機率與可能的結果範圍。</p>
           {missing ? <p className="text-[11px] text-t3">組合內有基金不提供試算，無法模擬。</p>
             : <button type="button" className="btn btn-ghost !min-h-[36px] self-start !px-4 !text-[13px]" onClick={go}>模擬未來 {Y} 年</button>}
         </>
@@ -47,11 +47,11 @@ export default function FutureMini({ contracts, funds, latestAsof, href }: { con
         <>
           <MiniFan s={state.summary} />
           <p className="text-[12.5px] leading-relaxed text-t2">
-            {fmt(state.summary.n, 0)} 個情境中約 <b style={{ color: DOWN }}>{prob(state.summary.pLoss)}</b> 在 {Y} 年後低於投入本金；
-            <b style={{ color: DOWN }}>{prob(state.summary.pMdd30)}</b> 的情境淨值曾從高點下跌 30% 以上；中位數情境帳面最多曾虧 <b style={{ color: DOWN }}>{wan(-state.summary.worst.amtP50)}</b>。
-            {Y} 年後資產：較差的 1/10 低於 <b className="text-t1">{wan(state.summary.finalP10)}</b>，中間一半 <b className="text-t1">{wan(state.summary.final.p25)}～{wan(state.summary.final.p75)}</b>（投入 {wan(state.summary.final.invested)}）。
+            {fmt(state.summary.n, 0)} 個情境中約 <b style={{ color: UP }}>{prob(1 - state.summary.pLoss)}</b> 在 {Y} 年後是賺錢的；
+            一般情況（中位數）資產 <b className="text-t1">{wan(state.summary.final.p50)}</b>，理想情況（較好 1/10）<b className="text-t1">{wan(state.summary.finalP90)}</b>，不理想情況（較差 1/10）<b className="text-t1">{wan(state.summary.finalP10)}</b>（投入 {wan(state.summary.final.invested)}）。
+            也有約 <b style={{ color: DOWN }}>{prob(state.summary.pLoss)}</b> 的情境低於投入本金。
           </p>
-          <p className="text-[11px] leading-relaxed text-t2">以歷史報酬隨機重組之模擬，非預測，不代表未來績效，亦不保證最低收益；報酬假設為歷史平均之一半，未計費用及稅負。投資有風險，可能損失本金。</p>
+          <p className="text-[11px] leading-relaxed text-t2">以歷史報酬隨機重組之模擬，非預測，不代表未來績效，亦不保證最低收益；報酬假設為各基金歷史平均，未計費用及稅負。投資有風險，可能損失本金。</p>
           <p className="text-[11px] text-t3">扇形＝5%–95% 與 25%–75% 情境，虛線＝累積投入。{state.adequacy.level === "warn" && "共同歷史不足 5 年，極端風險可能被低估。"}</p>
         </>
       )}

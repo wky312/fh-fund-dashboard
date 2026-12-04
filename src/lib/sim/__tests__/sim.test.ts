@@ -144,7 +144,7 @@ describe("end to end on real data", () => {
     expect(s.hist.reduce((a, b) => a + b.n, 0)).toBe(200);
     expect(s.final.invested).toBeGreaterThan(2000000);
     expect(s.irr).not.toBeNull();
-  });
+  }, 30_000); // 跑 200 條真實資料路徑，整批並行時可能超過預設 5 秒
   it("results are independent of batching (worker count)", () => {
     const a = runPaths(built.job, 0, 6);
     const b = [...runPaths(built.job, 0, 3), ...runPaths(built.job, 3, 6)];

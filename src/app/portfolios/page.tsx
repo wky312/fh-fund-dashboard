@@ -4,41 +4,20 @@ import { PageHead, Section } from "@/components/Card";
 import Thumb from "@/components/Thumb";
 import ContactCta from "@/components/ContactCta";
 import { getSettings } from "@/lib/settings";
-import { loadAll, marketFromDisk } from "@/lib/data";
-import { simulate } from "@/lib/engine/simulate";
-import { validate } from "@/lib/engine/validate";
+import { loadAll } from "@/lib/data";
+import { dcaSummary, mcSummary } from "@/lib/portfolioSummary";
 import { chgColor, fmt, fmtPct, ymd } from "@/lib/format";
-import { alignLine, MODES, portfolioRun } from "@/lib/composite";
-import EventBars from "@/components/sim/EventBars";
+import { MODES } from "@/lib/composite";
 import FutureMini from "@/components/sim/FutureMini";
 import { loadCalcFunds } from "@/lib/calcFunds";
 import { encodePortfolio } from "@/lib/engine/specs";
-import { calcHref, mcCfg, portfolioFunds, portfolioToSpecs, scenariosHref } from "@/lib/portfolios";
-import { portfolioEventRows, type EventRow } from "@/lib/scenarios/portfolioEvents";
-import { recoverShort } from "@/lib/scenarios/format";
+import { calcHref, portfolioFunds, portfolioToSpecs } from "@/lib/portfolios";
 import { KIND_LABEL } from "@/lib/types";
 
 export const metadata = { title: "推薦組合" };
 
 const money = (v: number) => `NT$${fmt(v, 0)}`;
 const addYears = (iso: string, n: number) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCFullYear(d.getUTCFullYear() + n); return d.toISOString().slice(0, 10); };
-
-/** 卡片內的「歷史事件表現」精簡摘要：主要事件一律全列（含尚未回本、進行中、成立前無資料），長條＝事件期間最深帳面虧損 */
-function EventSummary({ rows, href }: { rows: EventRow[]; href: string }) {
-  if (!rows.length) return null;
-  const sub = (r: EventRow) =>
-    r.status === "nodata" ? `${r.missingYear ?? "—"} 年成立，無數據`
-    : r.status === "invalid" ? "無法試算"
-    : recoverShort(r);
-  return (
-    <div className="flex flex-col gap-1.5 border-t border-line pt-3">
-      <h4 className="text-xs font-bold text-t1">歷史事件表現</h4>
-      <p className="text-[11px] leading-relaxed text-t3">各主要事件自高點日起依同一規則投入，長條為事件期間最深帳面虧損，文字為回本日（含尚未回本與進行中者）；可在完整分析改選進場時點</p>
-      <EventBars rows={rows.map((r) => ({ id: r.id, label: r.short, recover: sub(r), worst: r.worst, worstGain: r.worstGain, investedAtWorst: r.investedAtWorst, r36: r.r36, r60: r.r60 }))} />
-      <Link href={href} className="text-sm text-accent">看完整歷史事件分析 →</Link>
-    </div>
-  );
-}
 
 export default function PortfoliosPage() {
   return <Suspense fallback={<div className="py-24 text-center text-xs text-t3">載入中…</div>}><PortfoliosBody /></Suspense>;
@@ -51,7 +30,6 @@ async function PortfoliosBody() {
   const items = raw.items.filter((p) =>
     p.type === "dca" ? byId.has(p.fund) : byId.has(p.origin) && p.targets.every((t) => byId.has(t.fund)));
 
-  // 各推薦組合在「主要歷史事件」的表現（伺服器端計算、快取）；先全部算好再渲染卡片
   // 未來情境模擬（client 端按下才跑）需要的基金欄位
   const calc = loadCalcFunds();
   const calcById = new Map(calc.rows.filter((r) => r.m).map((r) => [r.id, calc.toFund(r)]));
@@ -63,10 +41,8 @@ async function PortfoliosBody() {
     const start = [addYears(latestAsof, -p.years), ...fs.map((f) => f.navStart ?? f.inception.replace(/\//g, "-"))].reduce((a, b) => (a > b ? a : b));
     const contracts = portfolioToSpecs(p, start);
     const asof = fs.map((f) => f.asof).reduce((a, b) => (a < b ? a : b));
-    return { contracts, funds: fs, asof, href: `/calc/portfolio?p=${encodePortfolio({ contracts, sim: { y: 10, a: "cons" } })}#future` };
+    return { contracts, funds: fs, asof, href: `/calc/portfolio?p=${encodePortfolio({ contracts, sim: { y: 10, a: "hist" } })}#future` };
   };
-
-  const evRows = new Map<string, EventRow[]>(await Promise.all(items.map(async (p) => [p.id, await portfolioEventRows(p, latestAsof)] as const)));
 
   const renderCard = (p: (typeof items)[number]) => {
           const last = latestAsof;
@@ -74,16 +50,12 @@ async function PortfoliosBody() {
           let funds: { id: string; role: string }[] = [];
           let params = "";
           let thumb: React.ReactNode = null;
+          const asofOf = (id: string) => byId.get(id)!.m.asof;
           if (p.type === "dca") {
-            const mk = marketFromDisk([p.fund]);
-            const fl = mk.firstIdx(p.fund);
-            const start = addYears(last, -p.years);
-            const spec = { type: "dca" as const, id: "dca", start: [start, mk.fund(p.fund).inception, fl >= 0 ? mk.cal.d[fl] : ""].reduce((a, b) => (a > b ? a : b)),
-              fund: p.fund, amount: p.amount, days: p.days, feePct: 0, double: null, stop: null };
-            const end = byId.get(p.fund)!.m.asof;
-            const r = validate(spec, mk, end).length ? null : simulate([spec], end, mk);
-            const st = r?.stats.dca;
-            const n = r?.txns.filter((t) => t.tag === "debit" || t.tag === "debit2x").length ?? 0;
+            const sm = dcaSummary(p, last, asofOf);
+            const r = sm?.res;
+            const st = sm?.st;
+            const n = sm?.debits ?? 0;
             funds = [{ id: p.fund, role: KIND_LABEL[byId.get(p.fund)!.kind] }];
             params = `每月 ${p.days.join("、")} 日各 ${money(p.amount)}（每月 ${money(p.amount * p.days.length)}）`;
             if (r && st && n > 0) {
@@ -100,20 +72,17 @@ async function PortfoliosBody() {
               );
             }
           } else {
-            const cfg = mcCfg(p);
-            const mk = marketFromDisk([cfg.origin, ...cfg.targets.map((t) => t.fund)]);
-            const run = portfolioRun(mk, cfg, p.years, last, (id) => byId.get(id)!.m.asof, validate);
-            const r = run?.res;
-            const st = run && r ? r.stats[run.spec.id] : null;
+            const sm = mcSummary(p, last, asofOf);
+            const r = sm?.res;
+            const st = sm?.st;
             funds = [{ id: p.origin, role: `原始基金・${KIND_LABEL[byId.get(p.origin)!.kind]}` },
               ...p.targets.map((t, i) => ({ id: t.fund, role: `標的 ${i + 1}・${KIND_LABEL[byId.get(t.fund)!.kind]}` }))];
             const tpTxt = p.targets.map((t) => (t.tp == null ? "不停利" : `停利 ${t.tp}%`));
             params = `單筆 ${money(p.initial)} 入原始基金
 每月 ${p.days.join("、")} 日依「${MODES.find((m) => m.id === p.mode)!.label}」轉申購${p.targets.map((t, i) => `${byId.get(t.fund)!.short} ${money(t.amount)}（${tpTxt[i]}）`).join("、")}`;
-            if (run && r && st && r.txns.length) {
-              const origin = run.comps.find((c) => c.key === "origin")!;
-              thumb = <Thumb a={r.total} b={alignLine(r.x, origin)} bDash />;
-              const rows = [{ n: "複合投資法", s: st }, ...run.comps.filter((c) => c.key !== "noStop").map((c) => ({ n: c.label, s: c.stat }))];
+            if (sm && r && st) {
+              thumb = <Thumb a={r.total} b={sm.originLine} bDash />;
+              const rows = sm.rows;
               summary = (
                 <>
                   <table className="num w-full text-[12.5px]">
@@ -149,7 +118,6 @@ async function PortfoliosBody() {
               <p className="whitespace-pre-line text-xs leading-relaxed text-t2">{params}</p>
               {thumb}
               {summary}
-              <EventSummary rows={evRows.get(p.id) ?? []} href={scenariosHref(p, addYears(latestAsof, -p.years))} />
               {(() => { const fu = futureOf(p); return fu && <FutureMini contracts={fu.contracts} funds={fu.funds} latestAsof={fu.asof} href={fu.href} />; })()}
               <p className="text-[13px] leading-[1.75] text-t2">{p.reason}</p>
               <div className="mt-auto flex flex-wrap gap-2.5 pt-1">

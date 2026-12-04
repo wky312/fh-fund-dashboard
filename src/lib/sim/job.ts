@@ -12,11 +12,12 @@ import { synthCal, synthCalendar, synthMarket } from "./synth";
 export const HORIZONS = [5, 10, 20] as const;
 export type SimHorizon = (typeof HORIZONS)[number];
 export type SimSettings = { y: SimHorizon; a: ReturnMode };
-export const DEFAULT_SIM: SimSettings = { y: 10, a: "cons" };
+// 報酬假設只開放「歷史平均」（2026-12-04 使用者決定）；cons/zero 保留型別以相容舊網址，讀到時一律改用 hist
+export const DEFAULT_SIM: SimSettings = { y: 10, a: "hist" };
 export const DEFAULT_PATHS = 1000;
 
 export const MODE_INFO: Record<ReturnMode, { label: string; note: string }> = {
-  cons: { label: "保守", note: "把各基金歷史平均報酬打五折，波動與大跌幅度維持歷史原樣（預設）。" },
+  cons: { label: "保守", note: "把各基金歷史平均報酬打五折，波動與大跌幅度維持歷史原樣。" },
   hist: { label: "歷史平均", note: "沿用各基金成立以來的平均報酬；過去表現較好的基金，結果也會偏樂觀。" },
   zero: { label: "零報酬", note: "把平均報酬設為 0，只看「波動」本身會帶來多大的起伏。" },
 };

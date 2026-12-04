@@ -13,14 +13,12 @@ import type { ContractSpec } from "@/lib/engine/specs";
 import { chgColor, DOWN, fmt, fmtPct, UP, ymd } from "@/lib/format";
 import { fundsOf } from "@/lib/portfolioPools";
 import type { SimSummary } from "@/lib/sim/aggregate";
-import type { ReturnMode } from "@/lib/sim/bootstrap";
 import type { Adequacy } from "@/lib/sim/history";
-import { DEFAULT_SIM, HORIZONS, MODE_INFO, type SimSettings } from "@/lib/sim/job";
+import { DEFAULT_SIM, HORIZONS, type SimSettings } from "@/lib/sim/job";
 import { addYearsIso } from "@/lib/sim/synth";
 import type { PathOut } from "@/lib/sim/runPaths";
 import { useBootstrap } from "@/lib/sim/useBootstrap";
 
-const MODES: ReturnMode[] = ["cons", "hist", "zero"];
 const FAN = "var(--accent)";
 
 /** 組合的未來情境模擬（Bootstrap，非預測）：使用者按「開始模擬」才跑 */
@@ -28,7 +26,7 @@ export default function FutureTab({ contracts, funds, latestAsof, initial, autoR
   contracts: ContractSpec[]; funds: CalcFund[]; latestAsof: string;
   initial?: SimSettings | null; autoRun?: boolean; onSettings?: (s: SimSettings) => void;
 }) {
-  const [settings, setSettings] = useState<SimSettings>(initial ?? DEFAULT_SIM);
+  const [settings, setSettings] = useState<SimSettings>({ ...(initial ?? DEFAULT_SIM), a: "hist" });
   const { state, run } = useBootstrap();
   const [runKey, setRunKey] = useState("");
   const meta = useMemo(() => Object.fromEntries(funds.map((f) => [f.id, f])), [funds]);
@@ -78,7 +76,7 @@ export default function FutureTab({ contracts, funds, latestAsof, initial, autoR
         <h2 className="serif text-[22px] font-black">未來情境模擬（非預測）</h2>
         <p className="max-w-3xl text-[13px] leading-relaxed text-t2">
           把組合內基金<b className="text-t1">真實的歷史漲跌</b>切成一個月一段、隨機重新排列，模擬出 1,000 種未來可能的走勢，
-          每一種都用和上方相同的合約規則逐日試算。目的是讓你先感受「可能會遇到多大的起伏」，再看報酬的可能範圍——不是預測，也不保證任何結果。
+          每一種都用和上方相同的合約規則逐日試算。看看長期依約投入後可能的結果範圍，以及過程中會遇到的起伏——不是預測，也不保證任何結果。
         </p>
       </div>
 
@@ -92,17 +90,8 @@ export default function FutureTab({ contracts, funds, latestAsof, initial, autoR
               ))}
             </div>
           </div>
-          <div className="flex flex-col gap-2">
-            <span className="text-xs text-t3">報酬假設</span>
-            <div className="chip-row">
-              {MODES.map((a) => (
-                <button key={a} type="button" className="chip" aria-pressed={settings.a === a} disabled={running} onClick={() => pick({ ...settings, a })}>{MODE_INFO[a].label}</button>
-              ))}
-            </div>
-          </div>
         </div>
-        <p className="text-xs leading-relaxed text-t3">{MODE_INFO[settings.a].note}</p>
-        <div className="flex flex-wrap items-center gap-4">
+                <div className="flex flex-wrap items-center gap-4">
           <button type="button" className="btn btn-primary" disabled={running || !contracts.length} onClick={() => start()}>
             {running ? "模擬中…" : state.status === "done" ? (stale ? "用目前設定重新模擬" : "重新模擬") : "開始模擬"}
           </button>
@@ -121,7 +110,7 @@ export default function FutureTab({ contracts, funds, latestAsof, initial, autoR
         </div>
       )}
       {state.status === "idle" && (
-        <p className="text-[13px] leading-relaxed text-t3">按「開始模擬」後才會計算（約數秒）。結果包含：多少情境會低於投入本金、過程中可能的最大回檔、資產的可能範圍與分布。</p>
+        <p className="text-[13px] leading-relaxed text-t3">按「開始模擬」後才會計算（約數秒）。結果包含：賺錢的機率、一般／理想／不理想情況的資產、持有越久的賺錢機率，以及過程中可能的回檔。</p>
       )}
     </section>
   );
@@ -185,6 +174,7 @@ function Results({ s, paths, a, settings, dropped }: { s: SimSummary; paths: Pat
   });
   const f = s.final;
   const irr = s.irr;
+  const b = s.buckets;
   return (
     <>
       <p className="text-xs leading-relaxed text-t3">
@@ -200,98 +190,99 @@ function Results({ s, paths, a, settings, dropped }: { s: SimSummary; paths: Pat
         </p>
       )}
 
-      <p className="serif text-[17px] leading-[1.8] text-t2 sm:text-[20px]">
-        <span className="block">在 {fmt(s.n, 0)} 個情境中，約 <b style={{ color: DOWN }}>{prob(s.pLoss)}</b> 在 {Y} 年後低於投入本金；</span>
-        <span className="block"><b style={{ color: DOWN }}>{prob(s.pMdd30)}</b> 的情境裡，投資組合淨值曾從高點下跌 30% 以上；</span>
-        <span className="block">一般情況（中位數）帳面最多曾虧 <b style={{ color: DOWN }}>{wan(-s.worst.amtP50)}</b>（{fmt(s.worst.pctP50, 1)}%），較差的 1/10 情境帳面曾虧 <b style={{ color: DOWN }}>{wan(-s.worst.amtP10)}</b> 以上；</span>
-        <span className="block">{Y} 年後資產（含已領回）：較差的 1/10 情境低於 <b className="text-t1">{wan(s.finalP10)}</b>，中間一半落在 <b className="text-t1">{wan(f.p25)}～{wan(f.p75)}</b>，累積投入約 <b className="text-t1">{wan(f.invested)}</b>。</span>
-      </p>
-
-      <StatGrid items={[
-        { k: `${Y} 年後低於本金的機率`, v: prob(s.pLoss), c: DOWN },
-        { k: "過程中曾帳面虧損的機率", v: prob(s.pEverLoss) },
-        { k: "淨值最大跌幅（中位數／較差 1/10）", v: `${fmt(s.mdd.p50, 0)}%／${fmt(s.mdd.p90, 0)}%` },
-        { k: "帳面最多虧（中位數）", v: wan(s.worst.amtP50), c: s.worst.amtP50 < 0 ? DOWN : undefined },
-        { k: "年化報酬（中間一半）", v: irr ? `${fmtPct(irr.p25 * 100, 1)}～${fmtPct(irr.p75 * 100, 1)}` : "—" },
-      ]} />
-
-      <Card title="資產可能的範圍" sub={`深色帶＝中間一半的情境（25%–75%），淺色帶＝90% 的情境（5%–95%）；虛線＝累積投入`}
-        right={
-          <div className="chip-row">
-            <button type="button" className="chip" onClick={randomPath}>隨機看一個情境</button>
-            {(["p10", "p50", "p90"] as const).map((k) => (
-              <button key={k} type="button" className="chip" aria-pressed={pick?.kind === k} onClick={() => setPick(pick?.kind === k ? null : { kind: k, i: s.reps[k] })}>{pickLabel(k)}</button>
-            ))}
-          </div>
-        }>
-        <LineChart x={x} series={series} height={320} fmtY={(v) => wan(v)}
-          ribbons={[
-            { key: "90", lo: s.bands.p5, hi: s.bands.p95, color: FAN, opacity: 0.13 },
-            { key: "50", lo: s.bands.p25, hi: s.bands.p75, color: FAN, opacity: 0.22 },
-          ]} />
-        {sel && <PathStory p={sel} label={pickLabel(pick!.kind)} months={x} />}
-        <p className="text-[11px] leading-relaxed text-t3">每一條情境都會上上下下；扇形是把 {fmt(s.n, 0)} 條情境在每個月排序後的分位，本身不是任何一條實際會走的路。點「隨機看一個情境」感受單一路徑的起伏。</p>
-      </Card>
-
-      <Card title="持有越久，帳面虧損的機率如何變化" sub="各時間點（月底）資產＋已領回低於當時累積投入的情境比例">
-        <div className="overflow-x-auto">
-          <table className="num w-full whitespace-nowrap text-[12.5px]">
-            <thead><tr className="border-b border-t1 text-[11px] text-t3">
-              <th className="py-2 text-left font-sans font-normal">第幾年</th>
-              <th className="py-2 pl-3 text-left font-normal">低於投入的機率</th>
-              <th className="py-2 pl-4 text-right font-normal">累積投入</th>
-              <th className="py-2 pl-4 text-right font-normal">較差 5%</th>
-              <th className="py-2 pl-4 text-right font-normal">中位數</th>
-              <th className="py-2 pl-4 text-right font-normal">較好 5%</th>
-            </tr></thead>
-            <tbody>
-              {yearRows.map((r) => (
-                <tr key={r.y} className="border-b border-line">
-                  <td className="py-2.5 font-sans text-[13px] text-t1">第 {r.y} 年</td>
-                  <td className="py-2.5 pl-3">
-                    <span className="flex items-center gap-2">
-                      <span className="h-2 w-12 bg-wash sm:w-24"><span className="block h-full" style={{ width: `${r.loss * 100}%`, background: DOWN }} /></span>
-                      <span className="w-12 text-t1">{prob(r.loss)}</span>
-                    </span>
-                  </td>
-                  <td className="py-2.5 pl-4 text-right text-t2">{wan(r.inv)}</td>
-                  <td className="py-2.5 pl-4 text-right" style={{ color: chgColor(r.p5 - r.inv) }}>{wan(r.p5)}</td>
-                  <td className="py-2.5 pl-4 text-right" style={{ color: chgColor(r.p50 - r.inv) }}>{wan(r.p50)}</td>
-                  <td className="py-2.5 pl-4 text-right" style={{ color: chgColor(r.p95 - r.inv) }}>{wan(r.p95)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="text-[11px] leading-relaxed text-t3">紅字＝高於當時累積投入、綠字＝低於。時間拉長通常讓結果分布變寬，虧損機率不一定降為零。</p>
-      </Card>
-
-      <div className="grid gap-8 [grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))]">
-        <Card title={`${Y} 年後資產分布`} sub={`${fmt(s.n, 0)} 個情境的期末資產（含已領回）；綠＝低於投入本金、紅＝高於`}>
-          <Histogram bins={s.hist} invested={f.invested} marks={[{ v: f.p5, label: "較差5%" }, { v: f.p50, label: "中位數" }, { v: f.p95, label: "較好5%" }]} />
-          <p className="num text-[11px] leading-relaxed text-t3">較差 5%：{wan(f.p5)}　中位數：{wan(f.p50)}　較好 5%：{wan(f.p95)}　（投入 {wan(f.invested)}）</p>
-        </Card>
-        <Card title="過程中會跌多深" sub="兩個角度：市場有多兇（淨值跌幅）、口袋有多痛（帳面虧損）">
-          <div className="grid grid-cols-2">
-            <Big k="淨值曾跌 20% 以上" v={prob(s.pMdd20)} />
-            <Big k="淨值曾跌 30% 以上" v={prob(s.pMdd30)} />
-            <Big k="淨值曾跌 50% 以上" v={prob(s.pMdd50)} />
-            <Big k="淨值最大跌幅（較差 1/10）" v={`${fmt(s.mdd.p90, 1)}%`} />
-            <Big k="帳面最多虧（中位數）" v={`${wan(s.worst.amtP50)}（${fmt(s.worst.pctP50, 1)}%）`} c={s.worst.amtP50 < 0 ? DOWN : undefined} />
-            <Big k="帳面最多虧（較差 1/10）" v={`${wan(s.worst.amtP10)}（${fmt(s.worst.pctP10, 1)}%）`} c={s.worst.amtP10 < 0 ? DOWN : undefined} />
-          </div>
-          <p className="text-[11px] leading-relaxed text-t3">
-            ・淨值跌幅：把組合當成一檔基金看淨值（時間加權），只反映所持部位的漲跌，不受新投入或領回影響，可對照基金月報上的「最大回檔」。<br />
-            ・帳面虧損：資產（含已領回）比當時累積投入的本金少最多的那一刻，是對帳單上會看到的虧損。定時定額若大跌發生在初期，帳面虧損通常小於淨值跌幅，是因為當時投入還不多，不是市場跌得少。<br />
-            ・遇到下跌時仍依約定扣款／轉申購，是這些情境的前提；中途停扣或贖回，結果會不同。
-          </p>
-        </Card>
+      <div className="flex flex-col gap-1.5">
+        <p className="serif text-[22px] font-black leading-snug sm:text-[28px]">
+          約 <span style={{ color: UP }}>{prob(1 - s.pLoss)}</span> 的情境，{Y} 年後是賺錢的
+        </p>
+        <p className="text-[15px] leading-relaxed text-t2 sm:text-[17px]">
+          一半的情境資產超過 <b className="num text-t1">{wan(f.p50)}</b>（累積投入 {wan(f.invested)}）
+          {b.g100 >= 0.05 && <>；約 <b style={{ color: UP }}>{prob(b.g100)}</b> 的情境資產翻倍以上</>}
+          。也有約 <b style={{ color: DOWN }}>{prob(s.pLoss)}</b> 的情境低於投入本金。
+        </p>
       </div>
+
+      <OutcomeBar b={b} />
+
+      <div className="grid items-end gap-3 sm:[grid-template-columns:1fr_1.35fr_1fr]">
+        <ScenarioCard label="不理想的情況" hint="較差的 1/10" v={s.finalP10} inv={f.invested} />
+        <ScenarioCard label="一般情況" hint="中位數：一半比這好、一半比這差" v={f.p50} inv={f.invested} main />
+        <ScenarioCard label="理想的情況" hint="較好的 1/10" v={s.finalP90} inv={f.invested} />
+      </div>
+
+      <Card title="持有越久，賺錢的機率越高" sub="各時間點（月底）資產＋已領回高於當時累積投入的情境比例">
+        <div className="flex flex-col">
+          {yearRows.map((r) => (
+            <div key={r.y} className="grid items-center gap-3 border-b border-line py-2 text-[13px] [grid-template-columns:4.5em_minmax(0,1fr)_3.5em_7.5em]">
+              <span className="text-t1">第 {r.y} 年</span>
+              <span className="h-3 bg-wash"><span className="block h-full" style={{ width: `${(1 - r.loss) * 100}%`, background: UP, opacity: 0.85 }} /></span>
+              <span className="num text-right font-bold" style={{ color: UP }}>{prob(1 - r.loss)}</span>
+              <span className="num text-right text-[11.5px] text-t3">中位 {wan(r.p50)}</span>
+            </div>
+          ))}
+        </div>
+        <p className="text-[11px] leading-relaxed text-t3">「中位」＝該時間點一半情境的資產超過此數；累積投入第 {yearRows.at(-1)?.y} 年約 {wan(yearRows.at(-1)?.inv ?? f.invested)}。時間拉長不代表一定賺錢，仍有部分情境低於本金。</p>
+      </Card>
+
+      <details className="group border-t-2 border-t1 pt-3">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-1">
+          <span className="serif text-[18px] font-bold">看風險細節<span className="ml-2 font-sans text-xs font-normal text-t3">資產可能的範圍、過程中會跌多深、期末分布</span></span>
+          <span className="text-t3 transition-transform group-open:rotate-90">▸</span>
+        </summary>
+        <div className="mt-5 flex flex-col gap-8">
+          <StatGrid items={[
+            { k: `${Y} 年後低於本金的機率`, v: prob(s.pLoss), c: DOWN },
+            { k: "過程中曾帳面虧損的機率", v: prob(s.pEverLoss) },
+            { k: "淨值最大跌幅（中位數／較差 1/10）", v: `${fmt(s.mdd.p50, 0)}%／${fmt(s.mdd.p90, 0)}%` },
+            { k: "帳面最多虧（中位數）", v: wan(s.worst.amtP50), c: s.worst.amtP50 < 0 ? DOWN : undefined },
+            { k: "年化報酬（中間一半）", v: irr ? `${fmtPct(irr.p25 * 100, 1)}～${fmtPct(irr.p75 * 100, 1)}` : "—" },
+          ]} />
+
+          <Card title="資產可能的範圍" sub={`深色帶＝中間一半的情境（25%–75%），淺色帶＝90% 的情境（5%–95%）；虛線＝累積投入`}
+            right={
+              <div className="chip-row">
+                <button type="button" className="chip" onClick={randomPath}>隨機看一個情境</button>
+                {(["p10", "p50", "p90"] as const).map((k) => (
+                  <button key={k} type="button" className="chip" aria-pressed={pick?.kind === k} onClick={() => setPick(pick?.kind === k ? null : { kind: k, i: s.reps[k] })}>{pickLabel(k)}</button>
+                ))}
+              </div>
+            }>
+            <LineChart x={x} series={series} height={320} fmtY={(v) => wan(v)}
+              ribbons={[
+                { key: "90", lo: s.bands.p5, hi: s.bands.p95, color: FAN, opacity: 0.13 },
+                { key: "50", lo: s.bands.p25, hi: s.bands.p75, color: FAN, opacity: 0.22 },
+              ]} />
+            {sel && <PathStory p={sel} label={pickLabel(pick!.kind)} months={x} />}
+            <p className="text-[11px] leading-relaxed text-t3">每一條情境都會上上下下；扇形是把 {fmt(s.n, 0)} 條情境在每個月排序後的分位，本身不是任何一條實際會走的路。點「隨機看一個情境」感受單一路徑的起伏。</p>
+          </Card>
+
+          <div className="grid gap-8 [grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))]">
+            <Card title={`${Y} 年後資產分布`} sub={`${fmt(s.n, 0)} 個情境的期末資產（含已領回）；綠＝低於投入本金、紅＝高於`}>
+              <Histogram bins={s.hist} invested={f.invested} marks={[{ v: f.p5, label: "較差5%" }, { v: f.p50, label: "中位數" }, { v: f.p95, label: "較好5%" }]} />
+              <p className="num text-[11px] leading-relaxed text-t3">較差 5%：{wan(f.p5)}　中位數：{wan(f.p50)}　較好 5%：{wan(f.p95)}　（投入 {wan(f.invested)}）</p>
+            </Card>
+            <Card title="過程中會跌多深" sub="兩個角度：市場有多兇（淨值跌幅）、口袋有多痛（帳面虧損）">
+              <div className="grid grid-cols-2">
+                <Big k="淨值曾跌 20% 以上" v={prob(s.pMdd20)} />
+                <Big k="淨值曾跌 30% 以上" v={prob(s.pMdd30)} />
+                <Big k="淨值曾跌 50% 以上" v={prob(s.pMdd50)} />
+                <Big k="淨值最大跌幅（較差 1/10）" v={`${fmt(s.mdd.p90, 1)}%`} />
+                <Big k="帳面最多虧（中位數）" v={`${wan(s.worst.amtP50)}（${fmt(s.worst.pctP50, 1)}%）`} c={s.worst.amtP50 < 0 ? DOWN : undefined} />
+                <Big k="帳面最多虧（較差 1/10）" v={`${wan(s.worst.amtP10)}（${fmt(s.worst.pctP10, 1)}%）`} c={s.worst.amtP10 < 0 ? DOWN : undefined} />
+              </div>
+              <p className="text-[11px] leading-relaxed text-t3">
+                ・淨值跌幅：把組合當成一檔基金看淨值（時間加權），只反映所持部位的漲跌，不受新投入或領回影響，可對照基金月報上的「最大回檔」。<br />
+                ・帳面虧損：資產（含已領回）比當時累積投入的本金少最多的那一刻，是對帳單上會看到的虧損。定時定額若大跌發生在初期，帳面虧損通常小於淨值跌幅，是因為當時投入還不多，不是市場跌得少。<br />
+                ・遇到下跌時仍依約定扣款／轉申購，是這些情境的前提；中途停扣或贖回，結果會不同。
+              </p>
+            </Card>
+          </div>
+        </div>
+      </details>
 
       <div className="flex flex-col gap-1.5 text-[11px] leading-relaxed text-t3">
         <b className="text-t2">模擬方法、假設與限制</b>
         <p>・方法：區塊 Bootstrap——從組合內所有基金「都有淨值」的共同期間，隨機抽取 21 個交易日（約一個月）的連續區段拼接成未來走勢；所有基金抽同一段日期，保留基金之間同漲同跌的關係與真實的大跌。</p>
-        <p>・報酬假設「{MODE_INFO[settings.a].label}」：{MODE_INFO[settings.a].note}</p>
+        <p>・報酬假設：沿用各基金成立以來（共同期間）的平均報酬；過去表現較好的基金，結果也會偏樂觀，未來報酬可能明顯低於歷史。</p>
         <p>・價格以還原淨值（含息）計算，等同配息再投入；實際配息型基金會以現金發放。未計手續費以外的稅負、匯率、贖回費與短線交易費，也不考慮中途停扣、贖回或約定變更。</p>
         <p>・只使用基金自身的真實歷史，沒有用指數推估成立前的走勢；歷史愈短，愈可能低估極端情況。未來可能出現歷史上沒有發生過的事件。</p>
         <p>・「隨機看一個情境」依固定順序從全部情境中輪流抽出，沒有預先挑選結果。過去的波動不代表未來的波動。</p>
@@ -299,7 +290,7 @@ function Results({ s, paths, a, settings, dropped }: { s: SimSummary; paths: Pat
         <p>・基金經金管會核准或同意生效，惟不表示絕無風險。基金經理公司以往之經理績效不保證基金之最低投資收益；基金經理公司除盡善良管理人之注意義務外，不負責基金之盈虧，亦不保證最低之收益，投資人申購前應詳閱基金公開說明書。</p>
       </div>
 
-      <CtaBanner text="想了解這些風險是否適合你？">
+      <CtaBanner text="想知道這樣的配置適不適合你？">
         <ContactCta label="洽詢並先做風險屬性評估" className="btn btn-primary" />
       </CtaBanner>
     </>
@@ -326,6 +317,47 @@ function Big({ k, v, c }: { k: string; v: string; c?: string }) {
     <div className="border-b border-line py-3 pr-2">
       <div className="text-[11px] text-t3">{k}</div>
       <div className="num mt-0.5 text-[18px]" style={c ? { color: c } : undefined}>{v}</div>
+    </div>
+  );
+}
+
+/** 期末結果分組：一條橫條四段（虧損綠、賺錢紅且越賺越深），台灣慣例漲紅跌綠 */
+function OutcomeBar({ b }: { b: SimSummary["buckets"] }) {
+  const segs = [
+    { k: "低於本金", v: b.loss, bg: DOWN, op: 0.85 },
+    { k: "賺 0–50%", v: b.g0, bg: UP, op: 0.35 },
+    { k: "賺 50–100%", v: b.g50, bg: UP, op: 0.6 },
+    { k: "翻倍以上", v: b.g100, bg: UP, op: 0.9 },
+  ];
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex h-9 w-full overflow-hidden">
+        {segs.filter((x) => x.v > 0).map((x) => (
+          <div key={x.k} className="relative h-full" style={{ width: `${x.v * 100}%` }} title={`${x.k} ${prob(x.v)}`}>
+            <div className="absolute inset-0" style={{ background: x.bg, opacity: x.op }} />
+            {x.v >= 0.08 && <span className="num relative flex h-full items-center justify-center text-[12px] font-bold text-white">{prob(x.v)}</span>}
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-t2">
+        {segs.map((x) => (
+          <span key={x.k} className="flex items-center gap-1.5">
+            <i className="inline-block h-2.5 w-2.5" style={{ background: x.bg, opacity: x.op }} />{x.k}<b className="num text-t1">{prob(x.v)}</b>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ScenarioCard({ label, hint, v, inv, main = false }: { label: string; hint: string; v: number; inv: number; main?: boolean }) {
+  const r = inv > 0 ? (v / inv - 1) * 100 : null;
+  return (
+    <div className={`flex flex-col gap-1 border-t-2 px-1 pt-2.5 pb-3 ${main ? "order-first border-t1 bg-wash px-4 sm:order-none" : "border-line"}`}>
+      <span className={`font-bold ${main ? "text-[14px] text-t1" : "text-[12.5px] text-t2"}`}>{label}</span>
+      <span className={`num leading-tight ${main ? "text-[34px]" : "text-[22px]"}`}>{wan(v)}</span>
+      {r != null && <span className="text-[13px]" style={{ color: chgColor(r) }}>{r >= 0 ? "賺" : "賠"} <span className="num">{fmt(Math.abs(r), 0)}%</span></span>}
+      <span className="text-[11px] text-t3">{hint}</span>
     </div>
   );
 }

@@ -44,6 +44,10 @@ export type SimSummary = {
   hist: HistBin[];
   /** 期末資產較差 1/10 的門檻（P10） */
   finalP10: number;
+  /** 期末資產較好 1/10 的門檻（P90） */
+  finalP90: number;
+  /** 期末結果分組（期末資產＋已領回 ÷ 累積投入）：虧損／賺 0–50%／賺 50–100%／翻倍以上，四者合計 1 */
+  buckets: { loss: number; g0: number; g50: number; g100: number };
   /** 期末值分別最接近 P10／P50／P90 的路徑索引（代表性情境） */
   reps: { p10: number; p50: number; p90: number };
 };
@@ -75,9 +79,12 @@ export function aggregate(paths: PathOut[], months: string[], bins = 24): SimSum
   const fw = paths.map((p) => p.finalWealth);
   const fs = sortNum(fw);
   const finv = quantile(sortNum(paths.map((p) => p.finalInvested)), 0.5);
-  let pLoss = 0, pLoss20 = 0, ever = 0, m20 = 0, m30 = 0, m50 = 0;
+  let pLoss = 0, pLoss20 = 0, ever = 0, m20 = 0, m30 = 0, m50 = 0, g0 = 0, g50 = 0, g100 = 0;
   for (const p of paths) {
     if (p.finalWealth < p.finalInvested - 0.5) pLoss++;
+    else if (p.finalWealth < p.finalInvested * 1.5) g0++;
+    else if (p.finalWealth < p.finalInvested * 2) g50++;
+    else g100++;
     if (p.finalWealth < p.finalInvested * 0.8) pLoss20++;
     if (p.mdd >= 20) m20++;
     if (p.mdd >= 30) m30++;
@@ -108,6 +115,8 @@ export function aggregate(paths: PathOut[], months: string[], bins = 24): SimSum
     mdd: { p50: quantile(mdds, 0.5), p90: quantile(mdds, 0.9) },
     worst: { amtP50: quantile(amts, 0.5), amtP10: quantile(amts, 0.1), pctP50: quantile(pcts, 0.5), pctP10: quantile(pcts, 0.1) },
     finalP10: quantile(fs, 0.1),
+    finalP90: quantile(fs, 0.9),
+    buckets: { loss: share(pLoss, n), g0: share(g0, n), g50: share(g50, n), g100: share(g100, n) },
     irr: is.length ? { p5: quantile(is, 0.05), p25: quantile(is, 0.25), p50: quantile(is, 0.5), p75: quantile(is, 0.75), p95: quantile(is, 0.95) } : null,
     hist,
     reps: { p10: nearest(quantile(fs, 0.1)), p50: nearest(quantile(fs, 0.5)), p90: nearest(quantile(fs, 0.9)) },
