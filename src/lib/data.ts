@@ -37,6 +37,11 @@ export function loadNavIndex(): NavIndex {
   try { return readJson<NavIndex>(path.join(PUB, "nav_index.json")); } catch { return {}; }
 }
 
+/** 基準指數日線（scripts/fetch_benchmarks.py 產生，格式同 NavSeries；檔案不存在回 null） */
+export function loadBenchSeries(id: string): NavSeries | null {
+  try { return readJson<NavSeries>(path.join(PUB, "bench", `${id}.json`)); } catch { return null; }
+}
+
 export function loadNav(id: string): NavSeries {
   return readJson<NavSeries>(path.join(PUB, "nav", `${id}.json`));
 }

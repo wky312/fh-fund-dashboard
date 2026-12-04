@@ -9,6 +9,7 @@ import LineChart from "./LineChart";
 import type { NavSeries } from "@/lib/types";
 import { chgColor, fmt, fmtPct } from "@/lib/format";
 import { resolveColor } from "@/lib/exportChart";
+import { seriesUrl } from "@/lib/rangeIds";
 
 export type RR = { id: string; short: string; code: string | null; section: string; group: string; asof: string; ytd: number | null; w1: number | null; m1: number | null; m3: number | null; y1: number | null; y2: number | null; peer: Partial<Record<Period, number | null>> };
 type Period = "w1" | "m1" | "m3" | "ytd" | "y1" | "y2";
@@ -44,6 +45,9 @@ export default function RangeReturns({ rows, sections, latestAsof }: { rows: RR[
   const [colorOv, setColorOv] = useState<Record<string, string>>({}); // 使用者自選顏色
   const [hl, setHl] = useState<string | null>(null); // 強調的那一條
   const chartBox = useRef<HTMLDivElement>(null);
+  const rankBox = useRef<HTMLDivElement>(null);
+  // 圖上點選的兩個日期（綁定當下的區間 key，切換期間後自動失效）
+  const [pick, setPick] = useState<{ key: string; d: string[] }>({ key: "", d: [] });
   const colorOf = (id: string, fallbackIdx: number) => colorOv[id] ?? (hl === id ? HL_RED : COLORS[fallbackIdx % COLORS.length]);
 
   const load = useCallback(async (ids: string[]) => {
@@ -51,7 +55,7 @@ export default function RangeReturns({ rows, sections, latestAsof }: { rows: RR[
     if (!need.length) return;
     need.forEach((i) => inflight.current.add(i));
     setLoading(true);
-    const got = await Promise.all(need.map((i) => fetch(`/data/nav/${i}.json`).then((r) => r.json() as Promise<NavSeries>).then((n) => [i, n] as const).catch(() => null)));
+    const got = await Promise.all(need.map((i) => fetch(seriesUrl(i)).then((r) => r.json() as Promise<NavSeries>).then((n) => [i, n] as const).catch(() => null)));
     setNavs((p) => ({ ...p, ...Object.fromEntries(got.filter((x): x is readonly [string, NavSeries] => !!x)) }));
     setLoading(false);
   }, [navs]);
@@ -100,8 +104,40 @@ export default function RangeReturns({ rows, sections, latestAsof }: { rows: RR[
       return { key: id, name: rows.find((r) => r.id === id)!.short, color: "",
         y: x.map((d) => { const idx = onOrBefore(n.d, d); if (idx < 0) return null; p = idx; return (n.i[p] / base) * 100; }) };
     });
-    return { x, series };
+    return { x, series, key: `${s0}|${e0}` };
   }, [sel, navs, period, start, end, latestAsof, rows]);
+
+  const picks = overlay && pick.key === overlay.key ? pick.d : [];
+  const onPick = (i: number) => {
+    if (!overlay) return;
+    const d = overlay.x[i];
+    const next = picks.length !== 1 ? [d] : d === picks[0] ? [] : [picks[0], d].sort();
+    setPick({ key: overlay.key, d: next });
+  };
+  // 右鍵：刪掉離游標最近的那一點（例如 B 點錯，在 B 附近按右鍵就只刪 B，再點一次重新標）
+  const onUnpick = (i: number) => {
+    if (!overlay || !picks.length) return;
+    const dist = (d: string) => Math.abs(overlay.x.indexOf(d) - i);
+    const drop = picks.reduce((a, b) => (dist(b) < dist(a) ? b : a));
+    setPick({ key: overlay.key, d: picks.filter((d) => d !== drop) });
+  };
+  // 區間 A→B：各線在 A、B 兩日（向前補值後）的比值；與「自訂區間」同口徑（兩端都取當日或之前最近一筆淨值）
+  const span = overlay && picks.length === 2 ? (() => {
+    const ia = overlay.x.indexOf(picks[0]), ib = overlay.x.indexOf(picks[1]);
+    return { a: picks[0], b: picks[1], days: Math.round((Date.parse(picks[1]) - Date.parse(picks[0])) / 86400000),
+      ret: Object.fromEntries(overlay.series.map((s) => {
+        const ya = s.y[ia], yb = s.y[ib];
+        return [s.key, ya == null || yb == null ? null : (yb / ya - 1) * 100];
+      })) as Record<string, number | null> };
+  })() : null;
+  /** 區間報酬表：報酬高→低（無資料排最後） */
+  const spanRows = <S extends { key: string; name: string; color: string }>(ss: S[]) =>
+    span ? ss.map((s) => ({ ...s, v: span.ret[s.key] ?? null })).sort((a, b) => (b.v ?? -1e9) - (a.v ?? -1e9)) : [];
+  const applySpan = () => {
+    if (!span) return;
+    setStart(span.a); setEnd(span.b); setPeriod("custom"); load(rows.map((r) => r.id));
+    if (window.matchMedia("(max-width: 1023px)").matches) rankBox.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -127,7 +163,7 @@ export default function RangeReturns({ rows, sections, latestAsof }: { rows: RR[
       </div>
 
       <div className="mt-2 grid gap-x-10 gap-y-10 lg:[grid-template-columns:minmax(0,1.8fr)_minmax(0,1fr)]">
-        <Card title="走勢比較" sub="區間起點 = 100（還原淨值）· 最多 6 檔 · 點色塊可改顏色，★ 可強調單一條線" className="h-fit lg:sticky lg:top-4">
+        <Card title="走勢比較" sub="區間起點 = 100（基金還原淨值、指數不含息）· 最多 6 檔 · 在圖上點兩點可算區間報酬 · 點色塊可改顏色，★ 可強調單一條線" className="h-fit lg:sticky lg:top-4">
           <div className="flex flex-col gap-1.5 text-xs text-t3">搜尋並加入比較（輸入基金名稱或代號，選到就會加進圖裡）
             <FundSelect value="" ariaLabel="搜尋基金加入比較" className="inp inp-line" placeholder={sel.length >= 6 ? "已達 6 檔上限，請先移除一檔" : "輸入名稱搜尋，例如：高成長、中小…"}
               options={rows.filter((r) => !sel.includes(r.id)).map((r) => ({ id: r.id, label: r.short, group: r.section, hint: r.code ?? undefined }))}
@@ -141,7 +177,50 @@ export default function RangeReturns({ rows, sections, latestAsof }: { rows: RR[
             return (
               <>
                 <div ref={chartBox}>
-                  <LineChart height={400} x={overlay.x} series={series} refLine={100} fmtY={(v) => fmt(v, 1)} />
+                  <LineChart height={400} x={overlay.x} series={series} refLine={100} fmtY={(v) => fmt(v, 1)} onPick={onPick} onUnpick={onUnpick}
+                    markers={picks.map((d, k) => ({ at: d, label: `${k ? "B" : "A"} ${d.replaceAll("-", "/")}`, color: "var(--accent)" }))}
+                    bands={span ? [{ from: span.a, to: span.b }] : []} />
+                </div>
+                <div className="border-t border-line py-2.5 text-[13px]">
+                  {!span ? (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-t3">
+                      <span>{picks.length ? <>已選 <b className="num text-t1">{picks[0].replaceAll("-", "/")}</b>，再點一下圖上的另一端；點錯可在標線附近按右鍵刪除</> : "在圖上點兩下（起點、終點），即可算出這段期間的報酬"}</span>
+                      {picks.length > 0 && <button type="button" onClick={() => setPick({ key: "", d: [] })} className="underline hover:text-t1">清除</button>}
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-2">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                        <span className="font-bold">區間報酬 <span className="num">{span.a.replaceAll("-", "/")} → {span.b.replaceAll("-", "/")}</span>
+                          <span className="ml-2 text-xs font-normal text-t3">共 {span.days} 天</span></span>
+                        <span className="flex gap-3 text-xs">
+                          <button type="button" onClick={applySpan} className="font-bold text-accent underline">用這段區間看所有基金與指數 →</button>
+                          <button type="button" onClick={() => setPick({ key: "", d: [] })} className="text-t3 underline hover:text-t1">清除</button>
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-t3">右鍵點 A 或 B 標線附近可只刪那一點、重新標記</div>
+                      <table className="w-full border-collapse text-[14px]">
+                        <thead>
+                          <tr className="border-b border-t1 text-left text-[11.5px] text-t3">
+                            <th className="py-1 font-normal">商品</th>
+                            <th className="py-1 text-right font-normal">區間報酬</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {spanRows(series).map((s) => (
+                            <tr key={s.key} className="border-b border-line">
+                              <td className="py-1.5">
+                                <span className="flex items-center gap-2.5">
+                                  <i className="inline-block h-[3px] w-4 shrink-0" style={{ background: s.color }} />
+                                  <span className="min-w-0 truncate">{s.name}</span>
+                                </span>
+                              </td>
+                              <td className="num py-1.5 text-right font-bold" style={{ color: chgColor(s.v) }}>{s.v == null ? "—" : fmtPct(s.v)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
                 <div className="grid grid-cols-1 border-t border-line sm:grid-cols-2 sm:gap-x-6">
                   {series.map((s) => {
@@ -159,23 +238,32 @@ export default function RangeReturns({ rows, sections, latestAsof }: { rows: RR[
                     );
                   })}
                 </div>
+                {span ? (
+                  <ExportButtons chartRef={chartBox} filename={`fund-range-${span.a}_${span.b}.png`} title="區間報酬比較"
+                    subtitle={`${span.a.replaceAll("-", "/")} → ${span.b.replaceAll("-", "/")}（共 ${span.days} 天）· 基金為還原含息報酬、指數為價格指數不含息　復華共同基金觀測站`}
+                    table={{ nameHead: "商品", valueHead: "區間報酬" }}
+                    legend={() => spanRows(series).map((s) => ({ name: s.name, color: resolveColor(s.color), value: s.v == null ? "—" : fmtPct(s.v), valueColor: resolveColor(chgColor(s.v)) }))} />
+                ) : (
                 <ExportButtons chartRef={chartBox} filename={`fund-compare-${latestAsof}.png`} title="復華基金走勢比較（起點 = 100，還原淨值）"
                   subtitle={`${period === "custom" ? start : periodStart(latestAsof, period)} → ${period === "custom" ? end : latestAsof}　復華共同基金觀測站`}
                   legend={() => series.map((s) => {
                     const last = s.y.filter((v): v is number => v != null).at(-1);
                     return { name: s.name, color: resolveColor(s.color), value: last == null ? "" : fmtPct(last - 100) };
                   })} />
+                )}
               </>
             );
           })() : (
             <div className="border-b border-line py-16 text-center text-xs text-t3">{sel.length ? "載入中…" : "用上方搜尋框加入基金，或勾選右側（手機為下方）排行榜"}</div>
           )}
         </Card>
+        <div ref={rankBox} className="scroll-mt-4">
         <Card title="報酬排行" sub={period === "custom" ? `${start} → ${end}` : "點基金名稱加入比較（最多 6 檔）"}>
           {period !== "custom" && <PeerLegend />}
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜尋基金名稱 / 代號 / 類型，再勾選加入比較" aria-label="搜尋排行榜基金" className="inp inp-line" />
           {items.length === 0 ? <div className="border-b border-line py-10 text-center text-xs text-t3">沒有符合「{q}」的基金</div> : <Bars items={items} labelW={136} onToggle={toggle} />}
         </Card>
+        </div>
       </div>
     </div>
   );

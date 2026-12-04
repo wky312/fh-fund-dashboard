@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore, type RefObject } from "react";
-import { chartToPng, downloadBlob, toHex, type ExportLegend } from "@/lib/exportChart";
+import { chartToPng, downloadBlob, toHex, type ExportLegend, type ExportTable } from "@/lib/exportChart";
 
 const noopSub = () => () => {};
 const supportsShare = () => {
@@ -21,8 +21,10 @@ export function ColorPick({ color, onChange, label }: { color: string; onChange:
 }
 
 /** 下載 PNG / 分享（瀏覽器支援分享檔案時才出現「分享」） */
-export function ExportButtons({ chartRef, title, subtitle, legend, filename }: {
+export function ExportButtons({ chartRef, title, subtitle, legend, filename, table }: {
   chartRef: RefObject<HTMLElement | null>; title: string; subtitle?: string; legend: () => ExportLegend[]; filename: string;
+  /** 圖例改成表格（名稱靠左、數值靠右） */
+  table?: ExportTable;
 }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -32,7 +34,7 @@ export function ExportButtons({ chartRef, title, subtitle, legend, filename }: {
     try {
       const svg = chartRef.current?.querySelector("svg");
       if (!svg) throw new Error("沒有可輸出的圖");
-      const blob = await chartToPng(svg as SVGSVGElement, { title, subtitle, legend: legend() });
+      const blob = await chartToPng(svg as SVGSVGElement, { title, subtitle, legend: legend(), table });
       if (kind === "share") await navigator.share({ files: [new File([blob], filename, { type: "image/png" })], title });
       else downloadBlob(blob, filename);
     } catch (e) {

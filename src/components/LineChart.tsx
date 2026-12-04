@@ -17,7 +17,7 @@ export type LBand = { from: string; to: string; color?: string };
 /** 兩條線之間的帶狀面積（例如未來情境的 P5–P95 扇形） */
 export type LRibbon = { key: string; lo: (number | null)[]; hi: (number | null)[]; color: string; opacity?: number };
 
-export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toFixed(2), zeroLine = false, refLine, fill = false, areaBase, stacked = false, capTop, capBottom, overlay = [], totalLabel, markers = [], bands = [], ribbons = [] }: {
+export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toFixed(2), zeroLine = false, refLine, fill = false, areaBase, stacked = false, capTop, capBottom, overlay = [], totalLabel, markers = [], bands = [], ribbons = [], onPick, onUnpick }: {
   x: string[]; series: LSeries[]; height?: number; fmtY?: (v: number) => string; zeroLine?: boolean; refLine?: number;
   fill?: boolean; areaBase?: number; stacked?: boolean; capTop?: number; capBottom?: number;
   /** 疊在堆疊面積上的獨立線（不參與堆疊，例如「投入本金」），納入 Y 軸範圍 */
@@ -30,6 +30,10 @@ export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toF
   bands?: LBand[];
   /** 兩條線之間的帶狀面積，畫在折線之下，納入 Y 軸範圍 */
   ribbons?: LRibbon[];
+  /** 點圖（滑鼠點擊或手機輕觸）時回傳最近的 x 索引，例如走勢比較「點兩點算區間報酬」 */
+  onPick?: (i: number) => void;
+  /** 右鍵（contextmenu）點圖時回傳最近的 x 索引，例如刪掉點錯的 A/B 點；有傳才會攔截瀏覽器右鍵選單 */
+  onUnpick?: (i: number) => void;
 }) {
   const R = 10, T = 10, B = 24;
   const ref = useRef<SVGSVGElement>(null);
@@ -82,16 +86,18 @@ export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toF
   };
   const nx = W < 520 ? 3 : 4;
   const xt = Array.from({ length: nx }, (_, k) => Math.round(((n - 1) * k) / (nx - 1)));
-  const onMove = (e: React.MouseEvent | React.TouchEvent) => {
+  const idxAt = (cx: number) => {
     const r = ref.current!.getBoundingClientRect();
-    const cx = "touches" in e ? e.touches[0].clientX : e.clientX;
     const px = ((cx - r.left) / r.width) * W;
-    setHi(Math.max(0, Math.min(n - 1, Math.round(((px - L) / (W - L - R)) * (n - 1)))));
+    return Math.max(0, Math.min(n - 1, Math.round(((px - L) / (W - L - R)) * (n - 1))));
   };
+  const onMove = (e: React.MouseEvent | React.TouchEvent) => setHi(idxAt("touches" in e ? e.touches[0].clientX : e.clientX));
   return (
     <div ref={box} className="relative w-full select-none">
-      <svg ref={ref} viewBox={`0 0 ${W} ${height}`} className="w-full" style={{ height }}
-        onMouseMove={onMove} onTouchMove={onMove} onMouseLeave={() => setHi(null)} onTouchEnd={() => setHi(null)}>
+      <svg ref={ref} viewBox={`0 0 ${W} ${height}`} className="w-full" style={{ height, cursor: onPick ? "crosshair" : undefined }}
+        onMouseMove={onMove} onTouchMove={onMove} onMouseLeave={() => setHi(null)} onTouchEnd={() => setHi(null)}
+        onClick={onPick ? (e) => onPick(idxAt(e.clientX)) : undefined}
+        onContextMenu={onUnpick ? (e) => { e.preventDefault(); onUnpick(idxAt(e.clientX)); } : undefined}>
         {yt.map((v, k) => (
           <g key={k}>
             {/* 最下方實線為框，其餘為點線 */}

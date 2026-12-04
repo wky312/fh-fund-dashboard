@@ -16,6 +16,7 @@ import metrics  # noqa: E402
 ROOT = Path(__file__).parent.parent
 OUT = ROOT / "public" / "data" / "benchmarks.json"
 RAW = ROOT / "data" / "bench_raw"
+SERIES = ROOT / "public" / "data" / "bench"
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; fh-fund-dashboard)"}
 
 # id → (來源, 代號, 名稱)；各指數對應哪些基金群組在前端 src/config/benchmarks.ts
@@ -101,6 +102,11 @@ def main():
                 raise ValueError(f"資料太少 ({len(s)})")
             m = metrics.compute([(d, c, 0.0) for d, c in s], use_adj=False, rnd=False)
             items[bid] = {"id": bid, "name": name, "m": m}
+            # 日線（與 public/data/nav/*.json 同格式；價格指數 i = n），給 /returns 疊圖與自訂區間用
+            SERIES.mkdir(parents=True, exist_ok=True)
+            vals = [round(c, 4) for _, c in s]
+            (SERIES / f"{bid}.json").write_text(json.dumps({"d": [d.isoformat() for d, _ in s], "n": vals, "i": vals},
+                                                           separators=(",", ":")), encoding="utf-8")
             print(f"OK  {bid:7s} {name} asof={m['asof']} nav={m['nav']:.2f} ytd={m.get('ytd')}")
         except Exception as e:  # noqa: BLE001
             print(f"ERR {bid} {src}:{sym}: {e}", file=sys.stderr)
