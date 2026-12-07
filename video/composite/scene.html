@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<link rel="stylesheet" href="node_modules/@fontsource/noto-sans-tc/400.css">
+<link rel="stylesheet" href="node_modules/@fontsource/noto-sans-tc/500.css">
+<link rel="stylesheet" href="node_modules/@fontsource/noto-sans-tc/700.css">
+<link rel="stylesheet" href="node_modules/@fontsource/noto-serif-tc/600.css">
+<link rel="stylesheet" href="node_modules/@fontsource/noto-serif-tc/700.css">
+<link rel="stylesheet" href="node_modules/@fontsource/noto-serif-tc/900.css">
+<style>
+  html,body{margin:0;background:#F5F0E6;}
+  #stage{position:relative;width:1920px;height:1080px;overflow:hidden;background:#F5F0E6;font-family:'Noto Sans TC',sans-serif;color:#1F2A37}
+  .abs{position:absolute}
+  svg text{font-family:'Noto Sans TC',sans-serif}
+  .serif{font-family:'Noto Serif TC',serif !important}
+  #sub{position:absolute;left:0;right:0;bottom:58px;text-align:center}
+  #sub span{display:inline-block;background:rgba(31,42,55,.86);color:#fff;font-size:44px;font-weight:500;letter-spacing:2px;padding:12px 38px 14px;border-radius:14px}
+</style></head>
+<body><div id="stage"><div id="scene" class="abs" style="inset:0"></div><div id="chrome" class="abs" style="inset:0"></div><div id="sub"></div></div>
+<script>
+const C = {bg:'#F5F0E6', ink:'#1F2A37', mute:'#6B7280', red:'#B0222B', gold:'#B8893B', goldL:'#E9D5A8', water:'#3F86B8', waterL:'#A9CDE6', green:'#5C8F4E', soil:'#D8C49A', card:'#FFFDF8', line:'#D9CFBD'};
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ez=x=>{x=cl(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const eo=x=>1-Math.pow(1-cl(x),3);
+const ap=(t,s,d=.6)=>ez((t-s)/d);
+const lerp=(a,b,k)=>a+(b-a)*k;
+function T(x,y,s,o={}){ // svg text
+  const {size=40,w=400,fill=C.ink,anchor='middle',op=1,ls=0,serif=false,extra=''}=o;
+  return `<text x="${x}" y="${y}" font-size="${size}" font-weight="${w}" fill="${fill}" text-anchor="${anchor}" opacity="${op}" letter-spacing="${ls}" ${serif?'class="serif"':''} ${extra}>${s}</text>`;
+}
+const G=(a,inner,dy=24)=>`<g opacity="${a}" transform="translate(0 ${(1-a)*dy})">${inner}</g>`;
+const SV=inner=>`<svg class="abs" style="inset:0" width="1920" height="1080" viewBox="0 0 1920 1080">${inner}</svg>`;
+function pill(cx,cy,label,a,o={}){
+  const {fill=C.ink,color='#fff',size=34,pad=34,w=null}=o;
+  const width=w||label.length*size*1.02+pad*2;
+  return G(a,`<rect x="${cx-width/2}" y="${cy-size*0.95}" width="${width}" height="${size*1.9}" rx="${size*0.95}" fill="${fill}"/>${T(cx,cy+size*0.35,label,{size,w:500,fill:color})}`,14);
+}
+function card(x,y,w,h,a,inner,o={}){
+  const {fill=C.card,stroke=C.line}=o;
+  return G(a,`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="22" fill="${fill}" stroke="${stroke}" stroke-width="2"/>${inner}`);
+}
+function wavePath(x0,x1,y,yb,t,amp=6,k=0.018){
+  let d=`M${x0} ${yb} L${x0} ${y}`;
+  for(let x=x0;x<=x1;x+=12) d+=` L${x} ${(y+Math.sin(x*k+t*2.4)*amp+Math.sin(x*k*2.3-t*1.7)*amp*.4).toFixed(1)}`;
+  return d+` L${x1} ${yb} Z`;
+}
+function coin(x,y,r,a=1){return `<g opacity="${a}"><circle cx="${x}" cy="${y}" r="${r}" fill="${C.gold}" stroke="#8C6526" stroke-width="${r*.12}"/><text x="${x}" y="${y+r*.36}" font-size="${r*1.05}" font-weight="700" text-anchor="middle" fill="#FFF6DD">$</text></g>`}
+function plant(x,y,g){ // g 0..1
+  if(g<=0.01) return '';
+  const h=20+g*110;
+  let s=`<path d="M${x} ${y} Q${x-4} ${y-h/2} ${x} ${y-h}" stroke="${C.green}" stroke-width="6" fill="none" stroke-linecap="round"/>`;
+  const leaves=Math.floor(1+g*3);
+  for(let i=0;i<leaves;i++){
+    const ly=y-h*(0.35+i*0.2), side=i%2?1:-1, ls=14+g*16;
+    s+=`<path d="M${x} ${ly} q${side*ls} ${-ls*.9} ${side*ls*1.9} ${-ls*.2} q${-side*ls} ${ls*.7} ${-side*ls*1.9} ${ls*.2}Z" fill="${C.green}"/>`;
+  }
+  if(g>0.85) s+=`<circle cx="${x}" cy="${y-h-6}" r="${9*(g-0.85)/0.15}" fill="${C.gold}"/>`;
+  return s;
+}
+// ---------- reservoir (reusable) ----------
+function reservoir(x,y,w,h,level,t,o={}){ // level 0..1
+  const id='b'+Math.round(x)+'_'+Math.round(y);
+  const ins=w*0.1;
+  const poly=`${x},${y} ${x+w},${y} ${x+w-ins},${y+h} ${x+ins},${y+h}`;
+  const wy=y+h-(h-8)*level;
+  return `<defs><clipPath id="${id}"><polygon points="${poly}"/></clipPath></defs>
+   <polygon points="${poly}" fill="#EDE6D6"/>
+   <g clip-path="url(#${id})"><path d="${wavePath(x-10,x+w+10,wy,y+h+10,t,Math.min(6,h*.03))}" fill="${C.waterL}"/><path d="${wavePath(x-10,x+w+10,wy+10,y+h+10,t+1.3,Math.min(5,h*.025))}" fill="${C.water}" opacity=".55"/></g>
+   <polyline points="${x-14},${y} ${x},${y} ${x+ins},${y+h} ${x+w-ins},${y+h} ${x+w},${y} ${x+w+14},${y}" fill="none" stroke="${C.ink}" stroke-width="5" stroke-linejoin="round"/>`;
+}
+
+// ---------- scenes ----------
+const S = {};
+
+S.s1=(t,c,D)=>{
+  let s='';
+  // phone
+  const pa=ap(t,0,.7);
+  const n=Math.round(1000000*eo((t-0.4)/1.4));
+  s+=G(pa,`<rect x="250" y="250" width="360" height="640" rx="44" fill="${C.ink}"/><rect x="268" y="290" width="324" height="566" rx="26" fill="#fff"/>
+    <rect x="390" y="266" width="80" height="10" rx="5" fill="#3B4757"/>
+    ${T(430,370,'我的存款',{size:30,fill:C.mute})}${T(430,450,'NT$'+n.toLocaleString('en-US'),{size:44,w:700})}
+    <line x1="300" y1="500" x2="560" y2="500" stroke="${C.line}" stroke-width="2"/>
+    ${[0,1,2,3].map(i=>`<rect x="${300+i*68}" y="${700-60-i*12}" width="44" height="${60+i*12}" rx="6" fill="${C.goldL}"/>`).join('')}
+    ${T(430,770,'該放哪裡好？',{size:28,fill:C.mute})}`);
+  // bubble 1: inflation
+  const b1=ap(t,c[0]-0.1,.6);
+  const shrink=cl((t-c[0]-0.6)/3);
+  let stack='';
+  for(let i=0;i<6;i++){const alive=i<6-Math.floor(shrink*3.99); stack+=`<ellipse cx="900" cy="${450-i*22}" rx="54" ry="16" fill="${C.gold}" stroke="#8C6526" stroke-width="3" opacity="${alive?1:0.15}"/>`;}
+  s+=card(760,270,960,250,b1,`${stack}
+     <path d="M1010 330 v80 m-22 -26 l22 26 l22 -26" stroke="${C.mute}" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+     ${T(1080,385,'放定存，好像跟不上物價…',{size:48,w:700,anchor:'start'})}
+     ${T(1080,445,'物價一直漲，存款的購買力慢慢變薄',{size:30,fill:C.mute,anchor:'start'})}`);
+  // bubble 2: buying at peak
+  const b2=ap(t,c[1]-0.1,.6);
+  const pts=[[840,760],[880,720],[915,740],[955,670],[990,690],[1020,610],[1050,640],[1080,700],[1110,730]];
+  const k=cl((t-c[1]-0.2)/1.4);
+  const nShow=Math.max(2,Math.ceil(pts.length*k));
+  const pl=pts.slice(0,nShow).map(p=>p.join(',')).join(' ');
+  const peak=k>0.75?`<circle cx="1020" cy="610" r="${12+4*Math.sin(t*6)}" fill="${C.red}"/>${T(1020,586,'買在這？',{size:26,w:700,fill:C.red})}`:'';
+  s+=card(760,560,960,250,b2,`<polyline points="${pl}" fill="none" stroke="${C.ink}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>${peak}
+     ${T(1150,675,'全部買進，萬一買在最高點…',{size:44,w:700,anchor:'start'})}
+     ${T(1150,735,'一次投入，最怕進場時機不對',{size:30,fill:C.mute,anchor:'start'})}`);
+  // headline
+  const h=ap(t,c[2]-0.2,.6);
+  s+=G(h,T(960,190,'一筆錢，該怎麼放？',{size:72,w:900,serif:true}));
+  return SV(s);
+};
+
+S.s2=(t,c,D)=>{
+  let s='';
+  const la=ap(t,0.1,.8);
+  s+=G(la,`<image href="logo.png" x="${960-170}" y="150" width="340" height="125"/>`);
+  s+=G(ap(t,0.6,.7),T(960,385,'COMPOSITE  INVESTING',{size:28,w:500,fill:C.gold,ls:10}));
+  const pulse=1+0.03*Math.sin(cl((t-c[1])/0.8)*Math.PI);
+  const ta=ap(t,0.9,.8);
+  s+=`<g opacity="${ta}" transform="translate(960 520) scale(${pulse*(0.94+0.06*ta)}) translate(-960 -520)">${T(960,540,'複合投資法',{size:160,w:900,serif:true})}</g>`;
+  const lw=600*eo((t-1.5)/1.0);
+  s+=`<rect x="${960-lw/2}" y="600" width="${lw}" height="6" fill="${C.red}"/>`;
+  s+=G(ap(t,2.2,.8),T(960,705,'讓一筆錢，分批上班、賺到就回家',{size:54,w:500,serif:true,fill:'#3B4757'}));
+  return SV(s);
+};
+
+S.s3=(t,c,D)=>{
+  let s='';
+  const outline=ap(t,0.1,.7);
+  // fill level: rises after c1, then drops per month after c3
+  const fillK=eo((t-c[1]-0.8)/2.2);
+  const monthT=c[3]+0.4, mDur=1.25;
+  const month=t>monthT?Math.floor((t-monthT)/mDur)+1:0;
+  const mPhase=t>monthT?((t-monthT)%mDur)/mDur:0;
+  const drained=Math.min(month-1+ (month>0?eo(mPhase/0.5):0),24)*0.025;
+  const level=0.86*fillK-Math.max(0,drained);
+  s+=G(outline,reservoir(170,400,580,340,Math.max(0.05,level),t));
+  // money bag dropping in
+  const drop=cl((t-c[1]-0.1)/1.0);
+  if(t>c[1]-0.1 && t<c[1]+1.6){
+    const y=lerp(150,470,ez(drop)), op=t>c[1]+1.1?1-(t-c[1]-1.1)/0.5:1;
+    s+=`<g opacity="${op}"><path d="M${430} ${y} q-10 -40 30 -50 q40 10 30 50 q60 30 40 90 h-140 q-20 -60 40 -90z" fill="${C.gold}" stroke="#8C6526" stroke-width="4"/>${T(460,y+60,'100萬',{size:30,w:700,fill:'#fff'})}</g>`;
+  }
+  // labels
+  s+=G(ap(t,c[1]+0.3),`${T(460,300,'母基金',{size:60,w:900,serif:true})}${T(460,352,'平衡型・債券型｜穩健蓄水',{size:30,fill:C.mute})}`);
+  // channel + gate
+  s+=G(outline,`<rect x="742" y="672" width="458" height="36" fill="#EDE6D6" stroke="${C.ink}" stroke-width="4"/><rect x="${742}" y="${ month>0&&mPhase<0.7 ? 630 : 660}" width="16" height="70" fill="${C.red}"/>`);
+  if(month>0 && mPhase<0.75){
+    const p=mPhase/0.75;
+    for(let i=0;i<5;i++){const x=760+ (p*1.3-i*0.08)*440; if(x>760&&x<1195) s+=`<rect x="${x}" y="680" width="34" height="20" rx="10" fill="${C.water}"/>`;}
+  }
+  // field
+  s+=G(outline,`<rect x="1200" y="640" width="560" height="100" rx="8" fill="${C.soil}"/><rect x="1200" y="640" width="560" height="14" fill="#C2AB7C"/>`);
+  for(let i=0;i<6;i++){
+    const g=cl((month-i*0.6)/9+(month>0?mPhase*0.08:0));
+    s+=plant(1250+i*92,646,g*eo((t-c[3])/1));
+  }
+  s+=G(ap(t,c[4]-0.2),`${T(1480,300,'子基金',{size:60,w:900,serif:true})}${T(1480,352,'股票型｜成長潛力',{size:30,fill:C.mute})}`);
+  // calendar
+  const ca=ap(t,c[3]-0.1);
+  s+=card(890,410,140,150,ca,`<rect x="890" y="410" width="140" height="44" rx="22" fill="${C.red}"/><rect x="890" y="432" width="140" height="22" fill="${C.red}"/>
+     ${T(960,442,'每月',{size:26,w:700,fill:'#fff'})}${T(960,520,'第 '+Math.max(1,month)+' 個月',{size:30,w:700})}`);
+  // step pills
+  s+=pill(460,860,'① 單筆投入母基金',ap(t,c[1]+0.2),{fill:C.ink});
+  s+=pill(1480,860,'② 每月自動轉申購子基金',ap(t,c[3]+0.2),{fill:C.red});
+  return SV(s);
+};
+
+// data for s4
+const NAV=[10,9.3,8.5,7.8,7.2,6.9,7.2,7.8,8.4,9.1,9.7,10.3];
+function sim(enh){
+  let units=0,cost=0,out=[];
+  NAV.forEach((p,i)=>{const avg=units?cost/units:null; const m=(enh&&avg&&p<avg)?2:1; const amt=10000*m; units+=amt/p; cost+=amt; out.push({p,m,u:amt/p,avg:cost/units});});
+  return out;
+}
+const STD=sim(false), ENH=sim(true);
+S.s4=(t,c,D)=>{
+  let s='';
+  const X0=200,X1=1280,Y0=230,Y1=560;
+  const xs=i=>X0+40+i*(X1-X0-80)/11, ys=v=>Y1-(v-6)/(11-6)*(Y1-Y0);
+  const fa=ap(t,0.1);
+  s+=G(fa,`<rect x="${X0}" y="${Y0-30}" width="${X1-X0}" height="${Y1-Y0+60}" rx="18" fill="${C.card}" stroke="${C.line}" stroke-width="2"/>
+     ${T(X0+28,Y0+12,'子基金淨值',{size:26,fill:C.mute,anchor:'start'})}
+     <rect x="${X0}" y="600" width="${X1-X0}" height="190" rx="18" fill="${C.card}" stroke="${C.line}" stroke-width="2"/>
+     ${T(X0+28,640,'每月買到的單位數',{size:26,fill:C.mute,anchor:'start'})}`);
+  const rev=cl((t-c[0]-0.2)/Math.max(2,(c[1]-c[0])+2.5)); // months reveal
+  const nM=rev*11.999;
+  const morph=ez((t-c[2]-0.6)/1.2);
+  // price line
+  let pl='';
+  for(let i=0;i<=Math.floor(nM);i++) pl+=`${xs(i)},${ys(NAV[i])} `;
+  const fi=Math.floor(nM), fr=nM-fi;
+  if(fi<11) pl+=`${lerp(xs(fi),xs(fi+1),fr)},${lerp(ys(NAV[fi]),ys(NAV[fi+1]),fr)}`;
+  s+=`<polyline points="${pl}" fill="none" stroke="${C.ink}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="${fa}"/>`;
+  // avg cost line (step)
+  const shown=Math.floor(nM)+1;
+  if(nM>0.3){
+    let ap2='';
+    for(let i=0;i<shown;i++){const a=lerp(STD[i].avg,ENH[i].avg,morph); ap2+=`${xs(i)-20},${ys(a)} ${xs(i)+20},${ys(a)} `;}
+    s+=`<polyline points="${ap2}" fill="none" stroke="${C.gold}" stroke-width="4" stroke-dasharray="10 8"/>`;
+    const last=lerp(STD[shown-1].avg,ENH[shown-1].avg,morph);
+    s+=T(Math.min(xs(shown-1)+30,X1-200),ys(last)+(shown>8?44:8),'平均成本 '+last.toFixed(2),{size:24,w:700,fill:C.gold,anchor:'start'});
+  }
+  // dots + unit bars
+  for(let i=0;i<shown;i++){
+    const m=ENH[i].m, dbl=m===2;
+    const r=dbl?lerp(9,15,morph):9;
+    s+=`<circle cx="${xs(i)}" cy="${ys(NAV[i])}" r="${r}" fill="${dbl&&morph>0.5?C.red:C.ink}"/>`;
+    const u=lerp(STD[i].u,ENH[i].u,morph);
+    const bh=u/2900*120;
+    s+=`<rect x="${xs(i)-22}" y="${770-bh}" width="44" height="${bh}" rx="6" fill="${dbl&&morph>0.3?C.red:C.water}" opacity="${cl((nM-i+1)*2)}"/>`;
+    if(dbl&&morph>0.5) s+=T(xs(i),762-bh,'×2',{size:24,w:700,fill:C.red,op:(morph-0.5)*2});
+  }
+  // right cards
+  s+=card(1340,200,420,250,ap(t,c[1]-0.1),`${T(1550,262,'標準型',{size:30,w:700,fill:C.water})}
+     ${T(1550,320,'淨值越低',{size:36,w:700})}${T(1550,370,'同樣金額買到越多單位',{size:30})}${T(1550,418,'平均成本自然降低',{size:30,fill:C.mute})}`);
+  s+=card(1340,480,420,250,ap(t,c[2]-0.1),`${T(1550,542,'加強型',{size:30,w:700,fill:C.red})}
+     ${T(1550,600,'淨值 < 平均成本',{size:36,w:700})}${T(1550,650,'自動加碼轉入 2 倍',{size:30,w:700,fill:C.red})}${T(1550,698,'（手續費 8 折）',{size:26,fill:C.mute})}`,{stroke:C.red});
+  s+=G(ap(t,c[3]-0.1),T(1550,790,'下跌，變成分批布局的機會',{size:30,w:700,fill:C.ink}));
+  s+=T(X0,842,'＊示意圖，數字僅為說明，非實際績效',{size:22,fill:C.mute,anchor:'start',op:fa});
+  return SV(s);
+};
+
+S.s5=(t,c,D)=>{
+  let s='';
+  const X0=680,X1=1760,Y0=230,Y1=740;
+  const ys=v=>Y1-(v-6.4)/(10.4-6.4)*(Y1-Y0);
+  const avg=8.0,tp=9.2;
+  const path=[[0,7.3],[.07,7.0],[.14,7.4],[.22,7.9],[.3,7.6],[.38,8.2],[.46,8.6],[.53,8.4],[.6,8.9],[.67,9.25],[.74,9.5]];
+  const fa=ap(t,0.1);
+  const dim=1-ap(t,c[2]-0.2,.8);
+  // mini reservoir left
+  const back=ap(t,c[1]+0.9,1.4);
+  s+=G(fa,reservoir(130,440,420,260,0.45+0.25*back,t)+T(340,400,'母基金',{size:48,w:900,serif:true}));
+  // chart
+  let g=`<rect x="${X0}" y="${Y0-40}" width="${X1-X0}" height="${Y1-Y0+80}" rx="18" fill="${C.card}" stroke="${C.line}" stroke-width="2"/>
+    <line x1="${X0+30}" x2="${X1-30}" y1="${ys(avg)}" y2="${ys(avg)}" stroke="${C.gold}" stroke-width="4" stroke-dasharray="10 8"/>${T(X1-40,ys(avg)+36,'平均成本',{size:26,w:700,fill:C.gold,anchor:'end'})}
+    <line x1="${X0+30}" x2="${X1-30}" y1="${ys(tp)}" y2="${ys(tp)}" stroke="${C.red}" stroke-width="4" stroke-dasharray="14 8"/>${T(X1-40,ys(tp)-16,'停利點 +15%',{size:30,w:700,fill:C.red,anchor:'end'})}`;
+  const k=cl((t-0.4)/Math.max(1.5,c[1]-0.4))*0.74;
+  const xs=f=>X0+40+f/0.74*(X1-X0-300);
+  let pl='';
+  for(let i=0;i<path.length;i++){ if(path[i][0]<=k) pl+=`${xs(path[i][0])},${ys(path[i][1])} `; else { const p=path[i-1]; const f=(k-p[0])/(path[i][0]-p[0]); pl+=`${xs(k)},${ys(lerp(p[1],path[i][1],f))}`; break; } }
+  g+=`<polyline points="${pl}" fill="none" stroke="${C.ink}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const cx=xs(0.66), cy=ys(tp);
+  const hit=ap(t,c[1]-0.1,.4);
+  if(t>c[1]-0.1){
+    const r=20+60*eo((t-c[1]+0.1)/0.8);
+    g+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${C.red}" stroke-width="5" opacity="${1-eo((t-c[1]+0.1)/0.8)}"/><circle cx="${cx}" cy="${cy}" r="14" fill="${C.red}"/>`;
+    g+=G(hit,`<rect x="${cx-230}" y="${cy-150}" width="460" height="86" rx="43" fill="${C.red}"/>${T(cx,cy-94,'達到停利點 ✓ 自動獲利了結',{size:32,w:700,fill:'#fff'})}`);
+  }
+  s+=`<g opacity="${fa*dim}">${g}</g>`;
+  s+=T(X0,Y1+80,'＊示意圖，非實際績效',{size:22,fill:C.mute,anchor:'start',op:fa});
+  // coins flying back
+  for(let i=0;i<6;i++){
+    const p=cl((t-c[1]-0.5-i*0.15)/1.1);
+    if(p>0&&p<1){const x=lerp(cx,330,ez(p)), y=lerp(cy,470,ez(p))-Math.sin(p*Math.PI)*180; s+=coin(x,y,22);}
+  }
+  s+=G(ap(t,c[1]+0.8),pill(340,780,'獲利回流母基金',1,{fill:C.gold,size:30}));
+  // cycle diagram
+  const cy2=ap(t,c[2]-0.1,.8);
+  if(cy2>0){
+    const ox=1220, oy=480, R=190;
+    let d=`<circle cx="${ox}" cy="${oy}" r="${R}" fill="none" stroke="${C.line}" stroke-width="10"/>`;
+    const sweep=eo((t-c[2])/1.6)*2*Math.PI;
+    const ex=ox+R*Math.cos(-Math.PI/2+sweep), ey=oy+R*Math.sin(-Math.PI/2+sweep);
+    d+=`<path d="M${ox} ${oy-R} A${R} ${R} 0 ${sweep>Math.PI?1:0} 1 ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="${C.red}" stroke-width="10" stroke-linecap="round"/>`;
+    const nodes=[[-90,'每月轉申購'],[30,'達停利點'],[150,'回流母基金']];
+    nodes.forEach(([deg,l],i)=>{const a=deg*Math.PI/180; const nx=ox+R*Math.cos(a), ny=oy+R*Math.sin(a); const na=ap(t,c[2]+i*0.45,.5);
+      d+=G(na,`<circle cx="${nx}" cy="${ny}" r="22" fill="${C.ink}"/><rect x="${nx-120}" y="${ny+(deg===-90?-100:34)}" width="240" height="60" rx="30" fill="${C.card}" stroke="${C.ink}" stroke-width="3"/>${T(nx,ny+(deg===-90?-60:75),l,{size:30,w:700})}`,10);});
+    d+=T(ox,oy+20,'再出發',{size:56,w:900,serif:true,fill:C.red,op:ap(t,c[2]+1.2)});
+    s+=`<g opacity="${cy2}">${d}</g>`;
+  }
+  s+=pill(1220,840,'什麼時候賣，交給紀律決定',ap(t,c[3]-0.1),{fill:C.ink,size:32});
+  return SV(s);
+};
+
+function icon(kind,x,y,col){
+  if(kind==='shield') return `<path d="M${x} ${y-60} l55 22 v38 c0 38 -26 62 -55 76 c-29 -14 -55 -38 -55 -76 v-38z" fill="none" stroke="${col}" stroke-width="8" stroke-linejoin="round"/><path d="M${x-22} ${y+8} l16 16 l30 -34" fill="none" stroke="${col}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`;
+  if(kind==='cal') return `<rect x="${x-58}" y="${y-50}" width="116" height="104" rx="12" fill="none" stroke="${col}" stroke-width="8"/><line x1="${x-58}" x2="${x+58}" y1="${y-18}" y2="${y-18}" stroke="${col}" stroke-width="8"/><line x1="${x-30}" x2="${x-30}" y1="${y-66}" y2="${y-38}" stroke="${col}" stroke-width="8" stroke-linecap="round"/><line x1="${x+30}" x2="${x+30}" y1="${y-66}" y2="${y-38}" stroke="${col}" stroke-width="8" stroke-linecap="round"/>${[0,1,2].map(i=>[0,1].map(j=>`<circle cx="${x-32+i*32}" cy="${y+8+j*26}" r="7" fill="${col}"/>`).join('')).join('')}`;
+  return `<path d="M${x+52} ${y-14} A54 54 0 0 0 ${x-46} ${y-28}" fill="none" stroke="${col}" stroke-width="8" stroke-linecap="round"/><path d="M${x-62} ${y-46} l16 18 l20 -12" fill="none" stroke="${col}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M${x-52} ${y+14} A54 54 0 0 0 ${x+46} ${y+28}" fill="none" stroke="${col}" stroke-width="8" stroke-linecap="round"/><path d="M${x+62} ${y+46} l-16 -18 l-20 12" fill="none" stroke="${col}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+S.s6=(t,c,D)=>{
+  let s=G(ap(t,0.1),T(960,210,'複合投資法，一次做到三件事',{size:64,w:900,serif:true}));
+  const items=[['shield','穩健打底','大部分資金放在母基金','穩健地等待',C.ink],['cal','分批進場','每月固定轉入股票型','不怕買在高點',C.water],['cycle','停利循環','達停利點自動落袋','回流再出發',C.red]];
+  items.forEach(([k,ti,d1,d2,col],i)=>{
+    const x=420+i*540, a=ap(t,c[i+1]-0.15,.6);
+    const chk=ap(t,c[i+1]+0.6,.4);
+    s+=card(x-230,300,460,480,a,`<circle cx="${x}" cy="430" r="92" fill="${col}" opacity=".1"/>${icon(k,x,430,col)}
+      ${T(x,610,ti,{size:54,w:900,serif:true})}${T(x,675,d1,{size:30,fill:'#3B4757'})}${T(x,720,d2,{size:30,fill:'#3B4757'})}
+      <g opacity="${chk}" transform="translate(${x+170} 330) scale(${0.6+0.4*chk})"><circle r="30" fill="${C.red}"/><path d="M-13 1 l9 9 l17 -19" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>`,{stroke:a>0.9&&t<c[i+1]+2.5?col:C.line});
+  });
+  return SV(s);
+};
+
+S.s7=(t,c,D)=>{
+  let s='';
+  const Y=640;
+  s+=G(ap(t,0.1),`<line x1="220" x2="1700" y1="${Y}" y2="${Y}" stroke="${C.ink}" stroke-width="5"/><path d="M1700 ${Y-14} l24 14 l-24 14z" fill="${C.ink}"/>`);
+  // growth curve
+  const k=eo((t-0.3)/Math.max(2,c[2]-0.3));
+  let d=`M260 ${Y-40}`; let pts=[];
+  for(let i=0;i<=60;i++){const f=i/60; if(f>k) break; pts.push([260+f*1380, Y-40-Math.pow(f,1.6)*300 - Math.sin(f*18)*8*f]);}
+  if(pts.length>1){ d=`M260 ${Y} `+pts.map(p=>`L${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ')+` L${pts.at(-1)[0].toFixed(1)} ${Y} Z`; s+=`<path d="${d}" fill="${C.goldL}" opacity=".55"/><polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${C.gold}" stroke-width="5"/>`; }
+  const marks=[[380,'30 歲',0.55,0.2],[960,'45 歲',0.8,c[0]+1.6],[1540,'60 歲・退休',1.05,c[1]]];
+  marks.forEach(([x,l,sc,at],i)=>{
+    const a=ap(t,at,.6);
+    const w=180*sc, h=110*sc;
+    s+=G(a,`${reservoir(x-w/2,Y-60-h-(i===2?190:i===1?70:0),w,h,0.4+i*0.25,t)}<circle cx="${x}" cy="${Y}" r="14" fill="${C.red}"/>${T(x,Y+60,l,{size:36,w:700})}`);
+  });
+  s+=pill(760,820,'讓資產長大',ap(t,c[0]+0.2),{fill:C.water,size:32});
+  s+=pill(1160,820,'為退休做準備',ap(t,c[1]+0.2),{fill:C.red,size:32});
+  s+=G(ap(t,c[2]-0.2,.7),T(960,200,'讓時間和紀律，為你工作',{size:72,w:900,serif:true}));
+  return SV(s);
+};
+
+S.s8=(t,c,D)=>{
+  let s='';
+  const a=ap(t,0.1,.7);
+  const BX=170,BY=200,BW=1060,BH=620;
+  let b=`<rect x="${BX}" y="${BY}" width="${BW}" height="${BH}" rx="20" fill="#fff" stroke="${C.line}" stroke-width="2"/>
+   <path d="M${BX} ${BY+20} a20 20 0 0 1 20 -20 h${BW-40} a20 20 0 0 1 20 20 v40 h-${BW}z" fill="#ECE6DA"/>
+   ${['#E36B5E','#E9B949','#69B36B'].map((cc,i)=>`<circle cx="${BX+32+i*28}" cy="${BY+30}" r="9" fill="${cc}"/>`).join('')}
+   <rect x="${BX+140}" y="${BY+14}" width="${BW-180}" height="32" rx="16" fill="#fff"/>${T(BX+160,BY+39,'fh-invest.vercel.app/calc/mother-child',{size:22,fill:C.mute,anchor:'start'})}
+   ${T(BX+40,BY+125,'複合投資法（母子基金）試算',{size:38,w:900,serif:true,anchor:'start'})}
+   <rect x="${BX+40}" y="${BY+142}" width="80" height="5" fill="${C.red}"/>`;
+  const fields=[['首次申購金額','NT$1,000,000'],['母基金','平衡型基金'],['子基金','股票型基金'],['停利點','15%']];
+  fields.forEach(([l,v],i)=>{const y=BY+200+i*92; b+=`${T(BX+40,y,l,{size:22,fill:C.mute,anchor:'start'})}<rect x="${BX+40}" y="${y+12}" width="330" height="48" rx="10" fill="#FAF7F0" stroke="${C.line}"/>${T(BX+58,y+45,v,{size:26,w:500,anchor:'start'})}`;});
+  // chart in browser
+  const k=eo((t-c[0]-0.2)/2.2);
+  const cx0=BX+420, cx1=BX+BW-40, cy0=BY+190, cy1=BY+BH-50;
+  b+=`<rect x="${cx0}" y="${cy0}" width="${cx1-cx0}" height="${cy1-cy0}" rx="12" fill="#FAF7F0"/>`;
+  let p1='',p2='';
+  for(let i=0;i<=50;i++){const f=i/50; if(f>k) break; const x=cx0+20+f*(cx1-cx0-40);
+    p1+=`${x},${cy1-30-f*220-Math.sin(f*14)*18*(0.3+f)} `; p2+=`${x},${cy1-30-f*120-Math.sin(f*11+1)*30*(0.3+f)} `;}
+  b+=`<polyline points="${p2}" fill="none" stroke="${C.mute}" stroke-width="3" stroke-dasharray="8 6"/><polyline points="${p1}" fill="none" stroke="${C.red}" stroke-width="5"/>`;
+  b+=T(cx1-20,cy0+36,'＊示意畫面',{size:20,fill:C.mute,anchor:'end'});
+  s+=G(a,b);
+  // right side
+  s+=G(ap(t,0.5),`${T(1500,300,'上網試算',{size:60,w:900,serif:true})}${T(1500,360,'fh-invest.vercel.app',{size:38,w:700,fill:C.red})}`);
+  const btn1=ap(t,c[1]-0.1), btn2=ap(t,c[2]-0.1);
+  const press=t>c[1]+1.1&&t<c[1]+1.35?0.95:1;
+  s+=G(btn1,`<g transform="translate(1500 500) scale(${press}) translate(-1500 -500)"><rect x="1320" y="452" width="360" height="96" rx="48" fill="${C.red}"/>${T(1500,515,'立即試算 →',{size:40,w:700,fill:'#fff'})}</g>`);
+  s+=G(btn2,`<rect x="1320" y="590" width="360" height="96" rx="48" fill="none" stroke="${C.ink}" stroke-width="4"/>${T(1500,653,'聯絡我們',{size:40,w:700})}`);
+  // cursor
+  const mv=ez((t-c[1]-0.2)/0.9);
+  if(t>c[1]-0.1){const x=lerp(1250,1560,mv), y=lerp(760,520,mv);
+    s+=`<path d="M${x} ${y} l0 44 l12 -11 l9 21 l9 -4 l-9 -20 l16 -1z" fill="${C.ink}" stroke="#fff" stroke-width="2.5"/>`;
+    if(t>c[1]+1.1){const r=eo((t-c[1]-1.1)/0.6); s+=`<circle cx="${x}" cy="${y}" r="${10+40*r}" fill="none" stroke="${C.red}" stroke-width="4" opacity="${1-r}"/>`;}
+  }
+  return SV(s);
+};
+
+S.s9=(t,c,D)=>{
+  const a=ap(t,0.1,.7);
+  return `<div class="abs" style="inset:0;opacity:${a}">
+   <img src="logo.png" class="abs" style="left:${960-150}px;top:120px;width:300px">
+   <div class="abs serif" style="left:0;right:0;top:300px;text-align:center;font-size:46px;font-weight:700;letter-spacing:6px">風險揭露</div>
+   <div class="abs" style="left:260px;right:260px;top:390px;font-size:31px;line-height:1.75;color:#3B4757;text-align:justify">
+   本影片僅為投資方法說明，不構成任何投資建議或特定基金之推介。基金投資一定有風險，基金經金管會核准或同意生效，惟不表示絕無風險。基金經理公司以往之經理績效不保證基金之最低投資收益；基金經理公司除盡善良管理人之注意義務外，不負責基金之盈虧，亦不保證最低之收益。投資人申購前應詳閱基金公開說明書。停利機制係指達約定條件時自動贖回，不代表保證獲利；定期轉申購無法保證避免損失，市場持續下跌時仍可能虧損。影片中圖表皆為示意，非實際績效。
+   </div></div>`;
+};
+
+// ---------- main ----------
+let TL=null;
+async function init(tl){ TL=tl; }
+function render(Tg){
+  const sc=TL.scenes.find(s=>Tg>=s.start&&Tg<s.start+s.dur)||TL.scenes.at(-1);
+  const t=Tg-sc.start;
+  const cues=sc.lines.map(l=>l.at);
+  const fade=Math.min(cl(t/0.45), sc.id==='s9'?1:cl((sc.dur-t)/0.35));
+  const el=document.getElementById('scene');
+  el.innerHTML=S[sc.id](t,cues,sc.dur);
+  el.style.opacity=ez(fade);
+  // chrome: logo + top bar (hidden on title/disclaimer)
+  const showLogo=!['s2','s9'].includes(sc.id);
+  document.getElementById('chrome').innerHTML=`<div class="abs" style="left:0;top:0;width:1920px;height:8px;background:${C.red}"></div>`+
+    (showLogo?`<img src="logo.png" class="abs" style="left:56px;top:36px;height:58px"><div class="abs" style="right:60px;top:52px;font-size:26px;color:${C.mute};letter-spacing:3px">複合投資法</div>`:'');
+  // subtitle
+  let sub='';
+  for(let i=0;i<sc.lines.length;i++){const l=sc.lines[i]; const end=i<sc.lines.length-1?sc.lines[i+1].at:l.at+l.dur+0.4; if(t>=l.at-0.1&&t<end-0.05){sub=l.sub; break;}}
+  document.getElementById('sub').innerHTML=sub?`<span>${sub}</span>`:'';
+}
+</script></body></html>
