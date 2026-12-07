@@ -5,7 +5,7 @@ import { entryById, HORIZONS, type EntryOption, type MarketEvent } from "../../c
 import type { Market } from "../engine/market";
 import { simulate, type SimResult } from "../engine/simulate";
 import type { ContractSpec } from "../engine/specs";
-import { maxDrawdown } from "../engine/stats";
+import { maxDrawdown, xirr } from "../engine/stats";
 import { validate } from "../engine/validate";
 import { defaultFirstPay, MM_FUND } from "../monthly";
 import { buildPools, fundsOf, type Pools, type PoolFund } from "../portfolioPools";
@@ -127,8 +127,26 @@ export type EventMetrics = {
   peakRecoverMonths: number | null; // 自投入日起
   peakToTroughMonths: number; // 事件高點到低點幾個月
   horizons: Horizon[];
+  sinceEntry: SinceEntry | null; // 進場後至今
 };
-export type Horizon = { months: number; label: string; ret: number | null; gain: number | null; invested: number | null; date: string | null };
+export type Horizon = { months: number; label: string; ret: number | null; gain: number | null; invested: number | null; date: string | null; irr?: number | null };
+/** 進場後「至今」（模擬到最新淨值日）：報酬、年化 IRR、已過幾個月 */
+export type SinceEntry = { months: number; date: string; ret: number; irr: number | null };
+
+/** 從進場日 k0 到 k 的年化 IRR（%）；投入依累積投入的增減推出現金流，期末價值＝市值＋已領回。不滿 1 年的年化沒意義 → null */
+export function irrBetween(x: string[], line: number[], inv: number[], k0: number, k: number): number | null {
+  if (monthsBetween(x[k0], x[k]) < 12) return null;
+  const cfs: { date: string; v: number }[] = [];
+  let prev = 0;
+  for (let i = k0; i <= k; i++) {
+    const d = inv[i] - prev;
+    if (Math.abs(d) > 1e-9) cfs.push({ date: x[i], v: -d });
+    prev = inv[i];
+  }
+  cfs.push({ date: x[k], v: line[k] });
+  const r = xirr(cfs);
+  return r == null ? null : r * 100;
+}
 
 /** 進場後固定期間的帳面報酬；超過資料最後一日者為 null */
 export function horizonReturns(x: string[], line: number[], inv: number[], k0: number): Horizon[] {
@@ -138,7 +156,7 @@ export function horizonReturns(x: string[], line: number[], inv: number[], k0: n
     if (t > last) return { months: h.months, label: h.label, ret: null, gain: null, invested: null, date: null };
     let k = k0;
     for (let i = k0; i < x.length && x[i] <= t; i++) k = i;
-    return { months: h.months, label: h.label, ret: (line[k] / inv[k] - 1) * 100, gain: line[k] - inv[k], invested: inv[k], date: x[k] };
+    return { months: h.months, label: h.label, ret: (line[k] / inv[k] - 1) * 100, gain: line[k] - inv[k], invested: inv[k], date: x[k], irr: irrBetween(x, line, inv, k0, k) };
   });
 }
 
@@ -193,6 +211,9 @@ export function eventMetrics(res: Line, ev: MarketEvent, win: EventWindow): { me
     peakRecoverDate, peakRecoverMonths,
     peakToTroughMonths: monthsBetween(ev.peak, ev.trough),
     horizons: horizonReturns(x, line, inv, k0),
+    sinceEntry: x.length - 1 > k0 && inv[x.length - 1] > 0
+      ? { months: monthsBetween(x[k0], x[x.length - 1]), date: x[x.length - 1], ret: ret(x.length - 1), irr: irrBetween(x, line, inv, k0, x.length - 1) }
+      : null,
   };
   const step = Math.max(1, Math.ceil((kEnd - k0 + 1) / 120));
   const ks: number[] = [];
