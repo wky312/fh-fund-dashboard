@@ -135,8 +135,9 @@ export default function FundTable({ rows, groups, latestAsof, scaleYm, benchmark
         </div>
         {blocks.map(({ g, rs, bs }) => (
           <section key={g.label}>
-            <div className="border-b border-t1 pb-1.5 pt-2">
+            <div className="sticky top-0 z-10 flex items-baseline justify-between border-b border-t1 bg-background pb-1.5 pt-2">
               <h3 className="serif text-base font-bold">{g.label}</h3>
+              <span className="text-[11px] text-t3">{mp.label} 報酬率</span>
             </div>
             {[...rs, ...bs].map((r) => {
               const bench = r.id.startsWith("bench-");
@@ -174,14 +175,14 @@ export default function FundTable({ rows, groups, latestAsof, scaleYm, benchmark
           {view === "year" ? " · 年化波動＝近五年（成立未滿五年者取成立以來，未滿一年不計）還原淨值每日報酬的標準差 × √252；數字越大代表淨值上下起伏越劇烈" : ""}
           {view === "scale" && scaleYm ? ` · 規模/單位數/受益人數為公會 ${scaleYm.slice(0, 4)}/${scaleYm.slice(4)} 月底資料` : ""}
         </p>
-        <div className="overflow-x-auto overscroll-x-contain border-t-2 border-t1">
+        <div className="max-h-[calc(100dvh-1rem)] overflow-auto overscroll-x-contain border-t-2 border-t1">
           <table className="num w-full min-w-[860px] border-collapse text-[12.5px]">
             <thead>
               <tr className="text-[11px] text-t3">
-                <th className="sticky left-0 z-[2] bg-background px-0 py-2.5 text-left font-normal">基金</th>
-                <th className="px-1.5 py-2.5 text-right font-normal">淨值日</th>
+                <th className="sticky left-0 top-0 z-[4] bg-background px-0 py-2.5 text-left font-normal shadow-[inset_0_-1px_0_var(--t1)]">基金</th>
+                <th className="sticky top-0 z-[3] bg-background px-1.5 py-2.5 text-right font-normal shadow-[inset_0_-1px_0_var(--t1)]">淨值日</th>
                 {cols.map((c) => (
-                  <th key={c.key} className="px-0.5 py-2 text-right font-normal">
+                  <th key={c.key} className="sticky top-0 z-[3] bg-background px-0.5 py-2 text-right font-normal shadow-[inset_0_-1px_0_var(--t1)]">
                     <button type="button" onClick={() => cycle(c.key)}
                       className={`w-full px-1.5 py-0.5 text-right hover:text-t1 ${sort?.key === c.key ? "font-medium text-t1" : ""}`}>
                       {c.label}{sort?.key === c.key ? (sort.dir === 1 ? " ↓" : " ↑") : ""}
