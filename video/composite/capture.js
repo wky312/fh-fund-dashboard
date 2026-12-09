@@ -4,12 +4,13 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const FPS = 30;
+const DIR = process.env.VID_DIR || __dirname;
 (async () => {
   const [mode, a, b, out] = process.argv.slice(2);
-  const tl = JSON.parse(fs.readFileSync(path.join(__dirname, 'timeline.json')));
+  const tl = JSON.parse(fs.readFileSync(path.join(DIR, 'timeline.json')));
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
-  await page.goto('file://' + path.join(__dirname, 'scene.html'));
+  await page.goto('file://' + path.join(DIR, 'scene.html'));
   await page.evaluate(tl => init(tl), tl);
   // warm fonts: render many times so every glyph subset is requested
   for (let t = 0; t < tl.total; t += 0.25) await page.evaluate(t => render(t), t);
@@ -19,7 +20,7 @@ const FPS = 30;
   if (mode === 'stills') {
     for (const t of a.split(',').map(Number)) {
       await page.evaluate(t => render(t), t);
-      await stage.screenshot({ path: path.join(__dirname, 'stills', `t${t.toFixed(1)}.png`) });
+      await stage.screenshot({ path: path.join(DIR, 'stills', `t${t.toFixed(1)}.png`) });
     }
   } else {
     const from = Number(a), to = Number(b);

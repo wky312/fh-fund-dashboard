@@ -1,18 +1,25 @@
 #!/bin/bash
 # Render video in 4 parallel segments, then mux narration + music.
 set -e
-cd "$(dirname "$0")"
+# 用法: bash build.sh [影片資料夾]；省略時做本資料夾
+SRC="$(cd "$(dirname "$0")" && pwd)"
+cd "${1:-$SRC}"
+export VID_DIR="$(pwd)"
 export NODE_PATH=$(npm root -g)
-TOTAL=$(python3 -c "import json;print(json.load(open('timeline.json'))['total'])")
-python3 music.py
+# Windows 的 python3 可能是商店空殼
+PY=python3; "$PY" -c "" >/dev/null 2>&1 || PY=python
+export PYTHONUTF8=1
+TOTAL=$("$PY" -c "import json;print(json.load(open('timeline.json'))['total'])" | tr -d '\r')
+"$PY" "$SRC/music.py"
 N=4
-python3 - "$TOTAL" $N > segs.txt <<'EOF'
+"$PY" - "$TOTAL" $N > segs.txt <<'EOF'
 import sys; T=float(sys.argv[1]); N=int(sys.argv[2])
 fps=30; frames=int(round(T*fps)); per=-(-frames//N)
 for i in range(N):
   a=i*per; b=min(frames,(i+1)*per); print(a/fps, b/fps, f"seg{i}.mp4")
 EOF
-while read a b o; do node capture.js video $a $b $o & done < segs.txt
+rm -f seg[0-9].mp4
+while read a b o; do node "$SRC/capture.js" video $a $b $o & done < <(tr -d '\r' < segs.txt)
 wait
 printf "file '%s'\n" seg0.mp4 seg1.mp4 seg2.mp4 seg3.mp4 > concat.txt
 ffmpeg -y -loglevel error -f concat -safe 0 -i concat.txt -c copy video_only.mp4

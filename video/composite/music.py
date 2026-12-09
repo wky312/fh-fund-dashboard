@@ -1,7 +1,7 @@
 """Soft, warm ambient bed: I–vi–IV–V pad + gentle plucked arpeggio. Output music.wav (48k stereo)."""
 import json, numpy as np, wave
 from pathlib import Path
-HERE = Path(__file__).parent
+HERE = Path(__import__('os').environ.get('VID_DIR') or Path(__file__).parent)
 total = json.load(open(HERE / "timeline.json"))["total"] + 1.0
 SR = 48000; n = int(total * SR); t = np.arange(n) / SR
 bpm = 76; beat = 60 / bpm; bar = beat * 4
@@ -9,7 +9,7 @@ f = lambda m: 440 * 2 ** ((m - 69) / 12)
 chords = [[48, 55, 60, 64], [45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59]]  # C Am F G
 L = np.zeros(n); R = np.zeros(n)
 def env(length, a, r):
-    e = np.ones(length); ai = int(a * SR); ri = int(r * SR)
+    e = np.ones(length); ai = min(int(a * SR), length); ri = min(int(r * SR), length)
     e[:ai] = np.linspace(0, 1, ai); e[-ri:] *= np.linspace(1, 0, ri); return e
 k = 0; start = 0.0
 while start < total:

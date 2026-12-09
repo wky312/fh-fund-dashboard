@@ -1,0 +1,13 @@
+# 可重新產生的中間檔
+audio/
+audio_in/
+stills/
+voice_samples/
+*.wav
+seg*.mp4
+video_only.mp4
+*-intro-v[0-9].mp4
+concat.txt
+segs.txt
+timeline.json
+log_seg*

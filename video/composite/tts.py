@@ -8,7 +8,7 @@ from pathlib import Path
 ENGINE = sys.argv[1] if len(sys.argv) > 1 else "piper"
 VOICE = os.environ.get("VOICE", "zh-TW-YunJheNeural")
 RATE = os.environ.get("RATE", "-4%")
-HERE = Path(__file__).parent
+HERE = Path(os.environ.get("VID_DIR") or Path(__file__).parent)
 OUT = HERE / "audio"; OUT.mkdir(exist_ok=True)
 SR = 24000
 LEAD, GAP = 0.5, 0.35
@@ -47,6 +47,7 @@ for s in scenes:
     lt = LEAD
     lines = []
     for i, ln in enumerate(s["lines"]):
+        lt += ln.get("before", 0)  # 重點前的停頓（秒）
         p = OUT / f'{s["id"]}_{i}.wav'
         {"piper": piper, "azure": azure, "files": files}[ENGINE](ln.get("tts", ln["sub"]), p)
         d = dur(p)
