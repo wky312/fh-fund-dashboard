@@ -25,7 +25,14 @@ export default function CalcHub() {
           </Link>
         ))}
       </div>
-      <Link href="/portfolios" className="mt-12 flex flex-wrap items-center justify-between gap-3 border-y border-t1 py-5 hover:opacity-80">
+      <Link href="/methods" className="mt-12 flex flex-wrap items-center justify-between gap-3 border-y border-t1 py-5 hover:opacity-80">
+        <span>
+          <span className="serif block text-[20px] font-bold">第一次來？先看懂投資方法</span>
+          <span className="mt-1 block text-sm text-t2">定時定額與複合投資法的介紹影片、步驟，以及照著做的設定。</span>
+        </span>
+        <span className="text-sm font-medium text-accent">看投資方法 →</span>
+      </Link>
+      <Link href="/portfolios" className="mt-6 flex flex-wrap items-center justify-between gap-3 border-y border-t1 py-5 hover:opacity-80">
         <span>
           <span className="serif block text-[20px] font-bold">不想自己選？看我的推薦組合</span>
           <span className="mt-1 block text-sm text-t2">我整理好的基金搭配與投入方式，附歷史回測摘要，一鍵帶入試算。</span>

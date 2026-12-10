@@ -10,6 +10,7 @@ import { ymd } from "@/lib/format";
 export const NAV = [
   { href: "/", label: "推薦基金" },
   { href: "/portfolios", label: "推薦組合" },
+  { href: "/methods", label: "投資方法" },
   { href: "/funds", label: "基金總覽" },
   { href: "/returns", label: "區間報酬" },
   { href: "/calc", label: "試算" },
