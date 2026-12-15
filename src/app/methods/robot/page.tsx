@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PageHead, Section } from "@/components/Card";
 import ContactCta from "@/components/ContactCta";
 import ItradeGuide from "@/components/methods/ItradeGuide";
-import { pcShot as d, type GuideStep } from "@/components/methods/guideShots";
+import { mobileShot as m, pcShot as d, type GuideStep } from "@/components/methods/guideShots";
 import MethodVideo from "@/components/methods/MethodVideo";
 import { Faq, FitBox, Steps } from "@/components/methods/MethodShell";
 
@@ -12,13 +12,14 @@ const POOL_URL = "https://www.fhtrust.com.tw/docupload/webfiles/itrade_files/rob
 
 const GUIDE: GuideStep[] = [
   { title: "從上方選單進入", body: "登入 iTrade，點「定時定額/複合/機器人」，再選「新增理財機器人」。",
-    pc: [d("d-robo-1", "iTrade 選單：新增理財機器人", 912, 420)], mobile: [] },
+    mobileNote: "手機版：點左上角選單，展開「復華基金交易」，選「理財機器人」，再點「新增」。",
+    pc: [d("d-robo-1", "iTrade 選單：新增理財機器人", 912, 420)], mobile: [m("m-robo-1", "手機版：選單中的理財機器人、新增")] },
   { title: "選「復華強勢通」", body: "畫面上有低點通和強勢通兩個按鈕，按右邊強勢通的「立即申請」。",
-    pc: [d("d-robo-2", "選擇復華強勢通，按立即申請", 912, 270)], mobile: [] },
+    pc: [d("d-robo-2", "選擇復華強勢通，按立即申請", 912, 270)], mobile: [m("m-robo-2", "手機版：選擇復華強勢通，按立即申請")] },
   { title: "看完合約條款", body: "先看投資流程和重要合約約定事項，捲到最下方，按「我已詳閱並同意以上條款，進行合約設定」。",
-    pc: [d("d-robo-3", "合約條款最下方的同意按鈕", 775, 242)], mobile: [] },
+    pc: [d("d-robo-3", "合約條款最下方的同意按鈕", 775, 242)], mobile: [m("m-robo-3", "手機版：合約條款最下方的同意按鈕")] },
   { title: "填金額、選類型", body: "填合約約定金額（例如 100 萬元；最低 12 萬元，每次加 1 萬元），投資類型建議選「強勢型」。核對扣款帳號、手機和 Email，再按「確定承作」。調整通知會寄到這支手機和這個信箱。",
-    pc: [d("d-robo-4", "填合約約定金額、選投資類型、按確定承作", 630, 330)], mobile: [] },
+    pc: [d("d-robo-4", "填合約約定金額、選投資類型、按確定承作", 630, 330)], mobile: [m("m-robo-4", "手機版：填合約約定金額、選強勢型、按確定承作")] },
 ];
 
 const AMOUNTS = [["100 萬", "3,000 元"], ["200 萬", "6,000 元"], ["500 萬", "15,000 元"]];
@@ -90,7 +91,7 @@ export default function RobotMethodPage() {
 
       <Section title="到 iTrade 怎麼操作">
         <ItradeGuide steps={GUIDE} summary="4 個步驟，從選單進入到填寫合約設定"
-          note="畫面取自復華投信 iTrade 交易網電腦版，姓名、帳號與聯絡資料已遮蔽，紅框是要按或要填的地方；圖中的金額與類型僅為示範。畫面如有更新，以 iTrade 現行頁面為準。" />
+          note="畫面取自復華投信 iTrade 交易網，姓名、帳號與聯絡資料已遮蔽，紅框是要按或要填的地方；圖中的金額與類型僅為示範。點圖可放大。畫面如有更新，以 iTrade 現行頁面為準。" />
       </Section>
 
       <Section title="適合誰、要先知道什麼">
