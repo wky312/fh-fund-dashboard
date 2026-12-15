@@ -8,6 +8,7 @@ import type { FundLite } from "../scenarios/events";
 import { aggregate, type SimSummary } from "./aggregate";
 import { assess, type Adequacy } from "./history";
 import { buildJob, DEFAULT_PATHS, type SimSettings } from "./job";
+import { withProxy, type ProxyIndex, type ProxySeries } from "./proxy";
 import { DEFAULT_SEED } from "./rng";
 import { runPath, type PathOut, type SimJob } from "./runPaths";
 import { monthEnds } from "./synth";
@@ -92,6 +93,25 @@ function runPool(job: SimJob, total: number, onProgress: (n: number) => void, is
   }
 }
 
+/** 抓需要的推估資料；抓不到就當作沒有（照實際淨值模擬） */
+async function loadProxies(ids: string[]): Promise<Record<string, ProxySeries>> {
+  const get = async <T,>(url: string): Promise<T | null> => {
+    try {
+      const r = await fetch(url);
+      return r.ok ? ((await r.json()) as T) : null;
+    } catch {
+      return null;
+    }
+  };
+  const index = await get<ProxyIndex>("/data/proxy/index.json");
+  const out: Record<string, ProxySeries> = {};
+  await Promise.all(ids.filter((id) => index?.[id]).map(async (id) => {
+    const p = await get<ProxySeries>(`/data/proxy/${id}.json`);
+    if (p) out[id] = p;
+  }));
+  return out;
+}
+
 export function useBootstrap() {
   const [state, setState] = useState<SimState>({ status: "idle" });
   const gen = useRef(0);
@@ -105,10 +125,12 @@ export function useBootstrap() {
     const live = () => gen.current === my;
     setState({ status: "loading" });
     try {
-      const { cal, navs } = await loadRaw(a.ids);
+      const [raw, proxies] = await Promise.all([loadRaw(a.ids), loadProxies(a.ids)]);
       if (!live()) return;
-      const built = buildJob({ cal, navs, ids: a.ids, infos: a.infos, contracts: a.contracts, latest: a.latest, settings: a.settings, seed: DEFAULT_SEED });
-      const adequacy = assess(built.R, a.contracts, a.funds, a.latest);
+      const { cal } = raw;
+      const { navs, actualStart } = withProxy(raw.navs, proxies);
+      const built = buildJob({ cal, navs, ids: a.ids, infos: a.infos, contracts: a.contracts, latest: a.latest, settings: a.settings, seed: DEFAULT_SEED, actualStart });
+      const adequacy = assess(built.R, a.contracts, a.funds, a.latest, actualStart);
       if (adequacy.level === "block") { setState({ status: "blocked", adequacy }); return; }
       if (!built.job.specs.length) { setState({ status: "error", message: "沒有可模擬的合約，請先調整合約設定。" }); return; }
       const total = a.paths ?? DEFAULT_PATHS;
@@ -122,7 +144,7 @@ export function useBootstrap() {
       stopPool.current = null;
       if (!live()) return;
       const months = monthEnds(built.job.dates).map((k) => built.job.dates[k]);
-      const summary = aggregate(paths, months);
+      const summary = aggregate(paths, months, undefined, built.job.specs.some((c) => c.type === "monthly"));
       setState({ status: "done", summary, paths, adequacy, settings: a.settings, dates: months, ms: performance.now() - t0, dropped: built.dropped.map((d) => d.id) });
     } catch {
       if (live()) setState({ status: "error", message: "模擬失敗，請重新整理後再試一次。" });

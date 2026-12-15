@@ -7,23 +7,30 @@ import ContactCta from "./ContactCta";
 import { parseDays } from "./DayGrid";
 import type { CalcFund } from "./DcaCalc";
 import PeriodPicker, { isDate } from "./PeriodPicker";
+import PresetBar from "./calc/PresetBar";
 import ResultChart from "./calc/ResultChart";
 import CompositeFields from "./calc/CompositeFields";
 import TxnDetails from "./calc/TxnDetails";
+import FutureTab from "./sim/FutureTab";
 import ScenarioSummary from "./sim/ScenarioSummary";
 import { addYears, alignLine, MODES, parseCompositeParams, resolveWindow, runComposite, specFromCfg, startFloor, stopRecords, type CompositeCfg } from "@/lib/composite";
 import { useMarket } from "@/lib/engine/load";
 import { validate } from "@/lib/engine/validate";
+import { mcCfg, type McPortfolio } from "@/lib/portfolios";
 import { chgColor, fmt, fmtPct, ymd } from "@/lib/format";
 
 const money = (v: number) => `NT$${fmt(v, 0)}`;
 
-export default function MotherChildCalc({ origins, stocks, latestAsof }: { origins: CalcFund[]; stocks: CalcFund[]; latestAsof: string }) {
+export default function MotherChildCalc({ origins, stocks, latestAsof, presets = [] }: { origins: CalcFund[]; stocks: CalcFund[]; latestAsof: string; presets?: McPortfolio[] }) {
   const sp = useSearchParams();
   const meta = useMemo(() => Object.fromEntries([...origins, ...stocks].map((f) => [f.id, f])), [origins, stocks]);
   const parsed = useMemo(() => parseCompositeParams((k) => sp.get(k), (v) => parseDays(v, 31)), [sp]);
 
+  // 網址沒帶任何組合參數時，以第一組推薦組合為預設
+  const preset = ["origin", "mother", "t", "child"].some((k) => sp.get(k)) ? undefined : presets[0];
+
   const [cfg, setCfg] = useState<CompositeCfg>(() => {
+    if (preset) return { ...mcCfg(preset), r: preset.r ?? -10 };
     const seen = new Set<string>();
     const ok = parsed.cfg.targets.filter((t) => stocks.some((f) => f.id === t.fund) && !seen.has(t.fund) && seen.add(t.fund));
     return {
@@ -34,10 +41,20 @@ export default function MotherChildCalc({ origins, stocks, latestAsof }: { origi
     };
   });
   const { origin: originId, initial, days, mode, targets } = cfg;
-  const [start, setStart] = useState(() => addYears(latestAsof, -(parsed.years ?? 5)));
+  const [start, setStart] = useState(() => addYears(latestAsof, -(parsed.years ?? preset?.years ?? 5)));
   const [end, setEnd] = useState(latestAsof);
   const [showCmp, setShowCmp] = useState<Record<string, boolean>>({ noStop: true, origin: true, first: true });
 
+  const key = (c: CompositeCfg) => JSON.stringify([c.origin, c.initial, c.days, c.mode, c.mode === "custom" ? c.r : null, c.targets.map((t) => [t.fund, t.amount, t.tp])]);
+  const activePreset = presets.find((p) => key(mcCfg(p)) === key(cfg) && start === addYears(latestAsof, -p.years) && end === latestAsof);
+  const pickPreset = (id: string) => {
+    const p = presets.find((x) => x.id === id);
+    if (!p) return;
+    // 手續費沿用使用者目前的設定
+    setCfg((c) => ({ ...mcCfg(p), r: p.r ?? -10, feePct: c.feePct, switchFeePct: c.switchFeePct, stopFeePct: c.stopFeePct }));
+    setStart(addYears(latestAsof, -p.years));
+    setEnd(latestAsof);
+  };
   const origin = meta[originId];
   const ids = useMemo(() => [originId, ...targets.map((t) => t.fund)], [originId, targets]);
   const { market, error } = useMarket(ids, meta);
@@ -86,6 +103,7 @@ export default function MotherChildCalc({ origins, stocks, latestAsof }: { origi
     <div className="flex flex-wrap items-start gap-x-12 gap-y-10">
       <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-5 border-t-2 border-t1 pt-4 lg:sticky lg:top-4">
         <h2 className="serif text-[20px] font-bold">試算條件</h2>
+        <PresetBar items={presets} activeId={activePreset?.id} onPick={pickPreset} />
         <CompositeFields cfg={cfg} onChange={(p) => setCfg((c) => ({ ...c, ...p }))} origins={origins} stocks={stocks} periodPlan
           afterMode={<PeriodPicker start={start} end={end} onStart={setStart} onEnd={setEnd} firstDate={floor} lastDate={lastDate} defaultEnd={latestAsof} />} />
         <div className={label}>圖表對照線
@@ -185,6 +203,8 @@ export default function MotherChildCalc({ origins, stocks, latestAsof }: { origi
             )}
 
             {market && evContracts.length > 0 && <ScenarioSummary contracts={evContracts} market={market} funds={allFunds} latestAsof={latestAsof} />}
+
+            <FutureTab contracts={evContracts} funds={allFunds} latestAsof={latestAsof} />
 
             <TxnDetails title={`交易明細（${res.txns.length} 筆）`} txns={res.txns} funds={fundNames} cal={market?.cal} />
 

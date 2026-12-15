@@ -50,9 +50,11 @@ export type SimSummary = {
   buckets: { loss: number; g0: number; g50: number; g100: number };
   /** 期末值分別最接近 P10／P50／P90 的路徑索引（代表性情境） */
   reps: { p10: number; p50: number; p90: number };
+  /** 月月領能否一路領下去：pKeep＝期間內沒用完的比例、dates＝用完的日期（升冪）；沒有月月領為 null */
+  pay: { pKeep: number; dates: string[] } | null;
 };
 
-export function aggregate(paths: PathOut[], months: string[], bins = 24): SimSummary {
+export function aggregate(paths: PathOut[], months: string[], bins = 24, hasMonthly = false): SimSummary {
   const n = paths.length;
   const M = months.length;
   const bands: Bands = { p5: [], p25: [], p50: [], p75: [], p95: [] };
@@ -106,7 +108,9 @@ export function aggregate(paths: PathOut[], months: string[], bins = 24): SimSum
     fw.forEach((v, i) => { const e = Math.abs(v - target); if (e < d) { d = e; best = i; } });
     return best;
   };
+  const dates = paths.map((p) => p.depletedOn).filter((d): d is string => !!d).sort();
   return {
+    pay: hasMonthly ? { pKeep: share(n - dates.length, n), dates } : null,
     n, months, bands, invested, lossByMonth,
     final: { invested: finv, p5: quantile(fs, 0.05), p25: quantile(fs, 0.25), p50: quantile(fs, 0.5), p75: quantile(fs, 0.75), p95: quantile(fs, 0.95),
       mean: fw.reduce((s, v) => s + v, 0) / (n || 1) },

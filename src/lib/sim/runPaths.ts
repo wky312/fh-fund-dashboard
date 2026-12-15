@@ -40,6 +40,8 @@ export type PathOut = {
   worstGain: number;
   /** 同一時點相對當時累積投入的比率（%，≤0） */
   worstPct: number;
+  /** 月月領：最早用罄（或停止）日；沒用完或沒有月月領為 null */
+  depletedOn: string | null;
 };
 
 /** 時間加權報酬指數的最大回檔。流量記在日終（當日淨值申購／買回）：r_t = (V_t + ΔW_t − ΔC_t) / V_{t−1} − 1；
@@ -92,7 +94,13 @@ export function runPath(job: SimJob, i: number, me: number[] = monthEnds(job.dat
   }
   let mddAt = 0;
   while (mddAt < me.length - 1 && me[mddAt] < worstK) mddAt++;
+  const depletedOn = job.specs
+    .filter((c) => c.type === "monthly")
+    .map((c) => res.events[c.id]?.depletedOn ?? res.events[c.id]?.stoppedOn)
+    .filter((d): d is string => !!d)
+    .sort()[0] ?? null;
   return {
+    depletedOn,
     wealth, invested, value,
     finalValue: st.value, finalWealth: st.value + st.received, finalInvested: st.invested, received: st.received,
     irr: st.irr, mdd, mddAt, worstGain, worstPct,

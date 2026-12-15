@@ -34,7 +34,8 @@ export function alignIndex(cal: string[], s: NavSeries, field: "i" | "n" = "i"):
   return out;
 }
 
-export function buildReturns(cal: string[], navs: Record<string, NavSeries>, ids: string[], latest?: string): ReturnMatrix {
+/** actualStart：序列前段接了指數推估的基金 → 其首筆實際淨值日（平均報酬與 navStart 只算實際期間） */
+export function buildReturns(cal: string[], navs: Record<string, NavSeries>, ids: string[], latest?: string, actualStart: Record<string, string> = {}): ReturnMatrix {
   const uniq = [...new Set(ids)];
   const endK = latest ? (() => { let k = cal.length - 1; while (k > 0 && cal[k] > latest) k--; return k; })() : cal.length - 1;
   const aligned = uniq.map((id) => alignIndex(cal, navs[id]));
@@ -52,8 +53,10 @@ export function buildReturns(cal: string[], navs: Record<string, NavSeries>, ids
   });
   const muCommon = r.map((x) => (T ? x.reduce((s, v) => s + v, 0) / T : 0));
   const muFull = aligned.map((a, f) => {
-    const n = endK - firstK[f];
-    return n > 0 ? Math.log(a[endK] / a[firstK[f]]) / n : 0;
+    const real = actualStart[uniq[f]];
+    const from = real ? Math.max(firstK[f], cal.findIndex((d) => d >= real)) : firstK[f];
+    const n = endK - from;
+    return n > 0 ? Math.log(a[endK] / a[from]) / n : 0;
   });
   const lastN = uniq.map((id) => {
     const s = navs[id];
@@ -61,7 +64,7 @@ export function buildReturns(cal: string[], navs: Record<string, NavSeries>, ids
     while (j > 0 && s.d[j] > cal[endK]) j--;
     return s.n[j];
   });
-  return { ids: uniq, dates: cal.slice(k0, endK + 1), r, muCommon, muFull, navStart: uniq.map((id) => navs[id].d[0]), lastN };
+  return { ids: uniq, dates: cal.slice(k0, endK + 1), r, muCommon, muFull, navStart: uniq.map((id) => actualStart[id] ?? navs[id].d[0]), lastN };
 }
 
 /** 共同區間的年數（以日期差計） */

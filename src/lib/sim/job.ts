@@ -33,8 +33,9 @@ export function buildJob(a: {
   latest: string;
   settings: SimSettings;
   seed: number;
+  actualStart?: Record<string, string>;
 }): BuiltJob {
-  const R = buildReturns(a.cal, a.navs, a.ids, a.latest);
+  const R = buildReturns(a.cal, a.navs, a.ids, a.latest, a.actualStart);
   const dates = synthCalendar(a.cal, a.latest, a.settings.y);
   const shifted = shiftSpecs(a.contracts, dates[0]);
   // 用零報酬的合成市場跑一次表單驗證（成立日已改為第 0 天），不合規的合約略過

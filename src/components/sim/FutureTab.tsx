@@ -75,8 +75,8 @@ export default function FutureTab({ contracts, funds, latestAsof, initial, autoR
         <span className="text-xs font-bold tracking-[.2em] text-accent">FUTURE SCENARIOS</span>
         <h2 className="serif text-[22px] font-black">未來情境模擬（非預測）</h2>
         <p className="max-w-3xl text-[13px] leading-relaxed text-t2">
-          把組合內基金<b className="text-t1">真實的歷史漲跌</b>切成一個月一段、隨機重新排列，模擬出 1,000 種未來可能的走勢，
-          每一種都用和上方相同的合約規則逐日試算。看看長期依約投入後可能的結果範圍，以及過程中會遇到的起伏——不是預測，也不保證任何結果。
+          把所選基金<b className="text-t1">過去的漲跌</b>切成一個月一段、隨機重新排列，模擬出 1,000 種未來可能的走勢，
+          每一種都用和上方相同的投資規則逐日試算。看看長期依約投入後可能的結果範圍，以及過程中會遇到的起伏——不是預測，也不保證任何結果。
         </p>
       </div>
 
@@ -97,7 +97,7 @@ export default function FutureTab({ contracts, funds, latestAsof, initial, autoR
           </button>
           {state.status === "running" && <Progress done={state.done} total={state.total} />}
           {state.status === "loading" && <span className="text-xs text-t3">準備歷史資料中…</span>}
-          {!running && <span className="text-xs text-t3">所有合約假設從最新淨值日（{ymd(latestAsof)}）同時開始，依相同規則投入。</span>}
+          {!running && <span className="text-xs text-t3">從最新淨值日（{ymd(latestAsof)}）開始，依上方條件投入。</span>}
         </div>
       </div>
 
@@ -131,7 +131,7 @@ function Blocked({ a }: { a: Adequacy }) {
     <div role="alert" className="flex flex-col gap-2 border border-line p-4 text-[13px] leading-relaxed text-t2">
       <b className="text-t1">歷史資料不足，暫不提供未來情境模擬</b>
       <p>
-        組合內所有基金共同擁有的歷史只有約 {fmt(a.years, 1)} 年（{a.limiting.map((l) => `${l.short} 自 ${ymd(l.navStart)} 起才有淨值`).join("、")}），
+        所選基金共同擁有的歷史只有約 {fmt(a.years, 1)} 年（{a.limiting.map((l) => `${l.short} 自 ${ymd(l.navStart)} 起才有淨值`).join("、")}），
         不到 3 年，抽樣很可能沒有經歷過大跌，模擬結果會低估風險。
       </p>
       {a.suggest.some((s) => s.alts.length) && (
@@ -178,11 +178,17 @@ function Results({ s, paths, a, settings, dropped }: { s: SimSummary; paths: Pat
   return (
     <>
       <p className="text-xs leading-relaxed text-t3">
-        抽樣來源：{ymd(a.from)} – {ymd(a.to)}，共約 {fmt(a.years, 1)} 年的真實日報酬
+        抽樣來源：{ymd(a.from)} – {ymd(a.to)}，共約 {fmt(a.years, 1)} 年的日報酬
         {a.events.length > 0 && <>（期間經歷 {a.events.map((e) => e.label).join("、")}）</>}
         ；共 {fmt(s.n, 0)} 個情境、每個 {Y} 年。
         {dropped.length > 0 && <span className="text-accent"> 有 {dropped.length} 筆合約不符表單規則，未納入模擬。</span>}
       </p>
+      {a.proxied.length > 0 && (
+        <p className="border-l-2 border-line pl-3 text-[12.5px] leading-relaxed text-t2">
+          <b className="text-t1">部分期間為指數推估</b>：{a.proxied.map((x) => `${x.short}（${ymd(x.until)} 以前）`).join("、")}尚未成立，用走勢最貼近的指數推估漲跌，不是基金的實際績效。
+        </p>
+      )}
+      {s.pay && <PayOut pay={s.pay} start={s.months[0]} years={Y} />}
       {a.level === "warn" && (
         <p role="alert" className="border-l-2 border-accent pl-3 text-[13px] leading-relaxed text-t2">
           共同歷史只有約 {fmt(a.years, 1)} 年（{a.limiting.map((l) => `${l.short} 自 ${ymd(l.navStart)} 起`).join("、")}），可能沒有涵蓋完整的多空循環，<b className="text-t1">極端風險可能被低估</b>。
@@ -281,10 +287,10 @@ function Results({ s, paths, a, settings, dropped }: { s: SimSummary; paths: Pat
 
       <div className="flex flex-col gap-1.5 text-[11px] leading-relaxed text-t3">
         <b className="text-t2">模擬方法、假設與限制</b>
-        <p>・方法：區塊 Bootstrap——從組合內所有基金「都有淨值」的共同期間，隨機抽取 21 個交易日（約一個月）的連續區段拼接成未來走勢；所有基金抽同一段日期，保留基金之間同漲同跌的關係與真實的大跌。</p>
-        <p>・報酬假設：沿用各基金成立以來（共同期間）的平均報酬；過去表現較好的基金，結果也會偏樂觀，未來報酬可能明顯低於歷史。</p>
+        <p>・方法：區塊 Bootstrap——從所選基金「都有資料」的共同期間，隨機抽取 21 個交易日（約一個月）的連續區段拼接成未來走勢；所有基金抽同一段日期，保留基金之間同漲同跌的關係與真實的大跌。</p>
+        <p>・報酬假設：沿用各基金實際淨值成立以來的平均報酬；過去表現較好的基金，結果也會偏樂觀，未來報酬可能明顯低於歷史。</p>
         <p>・價格以還原淨值（含息）計算，等同配息再投入；實際配息型基金會以現金發放。未計手續費以外的稅負、匯率、贖回費與短線交易費，也不考慮中途停扣、贖回或約定變更。</p>
-        <p>・只使用基金自身的真實歷史，沒有用指數推估成立前的走勢；歷史愈短，愈可能低估極端情況。未來可能出現歷史上沒有發生過的事件。</p>
+        <p>・成立較晚的股票型、平衡型基金（實際淨值滿 2 年），成立前的走勢以貼近的指數推估，最早推估到 2007 年；推估只影響漲跌型態，平均報酬仍只算基金實際淨值。推估與實際表現會有落差。未來可能出現歷史上沒有發生過的事件。</p>
         <p>・「隨機看一個情境」依固定順序從全部情境中輪流抽出，沒有預先挑選結果。過去的波動不代表未來的波動。</p>
         <p>・本模擬為以歷史報酬隨機重組之假設性情境，<b className="text-t2">非預測，不代表未來績效，亦不保證最低收益</b>，不構成投資建議。投資有風險，可能損失本金。</p>
         <p>・基金經金管會核准或同意生效，惟不表示絕無風險。基金經理公司以往之經理績效不保證基金之最低投資收益；基金經理公司除盡善良管理人之注意義務外，不負責基金之盈虧，亦不保證最低之收益，投資人申購前應詳閱基金公開說明書。</p>
@@ -317,6 +323,22 @@ function Big({ k, v, c }: { k: string; v: string; c?: string }) {
     <div className="border-b border-line py-3 pr-2">
       <div className="text-[11px] text-t3">{k}</div>
       <div className="num mt-0.5 text-[18px]" style={c ? { color: c } : undefined}>{v}</div>
+    </div>
+  );
+}
+
+/** 月月領：能不能一路領下去 */
+function PayOut({ pay, start, years }: { pay: NonNullable<SimSummary["pay"]>; start: string; years: number }) {
+  const mid = pay.dates[Math.floor(pay.dates.length / 2)];
+  const midYears = mid ? (Date.parse(mid) - Date.parse(start)) / (365.25 * 86400000) : 0;
+  return (
+    <div className="flex flex-col gap-1 border-y border-t1 py-4">
+      <span className="serif text-[20px] font-black sm:text-[24px]">約 {prob(pay.pKeep)} 的情境，{years} 年間錢都沒有領完</span>
+      {pay.dates.length > 0 && (
+        <span className="text-[14px] leading-relaxed text-t2">
+          約 {prob(1 - pay.pKeep)} 的情境中途用完；這些情境有一半在第 {fmt(midYears, 1)} 年以前用完。
+        </span>
+      )}
     </div>
   );
 }

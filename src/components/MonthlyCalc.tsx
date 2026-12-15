@@ -12,6 +12,7 @@ import ResultChart from "./calc/ResultChart";
 import CompositeFields from "./calc/CompositeFields";
 import MonthlyFields, { type MonthlyForm } from "./calc/MonthlyFields";
 import TxnDetails from "./calc/TxnDetails";
+import FutureTab from "./sim/FutureTab";
 import ScenarioSummary from "./sim/ScenarioSummary";
 import WealthChart, { WealthSummary } from "./calc/WealthChart";
 import { addYears, MODES, resolveWindow, startFloor, type CompositeCfg } from "@/lib/composite";
@@ -194,6 +195,8 @@ export default function MonthlyCalc({ origins, stocks, mm, latestAsof }: { origi
             </Card>
 
             {market && evContracts.length > 0 && <ScenarioSummary contracts={evContracts} market={market} funds={allFunds} latestAsof={latestAsof} />}
+
+            <FutureTab contracts={evContracts} funds={allFunds} latestAsof={latestAsof} />
 
             <TxnDetails title={`交易明細（${res.txns.length} 筆）`} txns={res.txns} funds={fundNames} cal={market?.cal} />
 

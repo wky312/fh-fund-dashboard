@@ -6,14 +6,17 @@ import Card, { CtaBanner, StatGrid } from "./Card";
 import ContactCta from "./ContactCta";
 import { parseDays } from "./DayGrid";
 import PeriodPicker, { addYears, isDate } from "./PeriodPicker";
+import PresetBar from "./calc/PresetBar";
 import ResultChart from "./calc/ResultChart";
 import DcaFields, { unit, type DcaForm } from "./calc/DcaFields";
 import TxnDetails from "./calc/TxnDetails";
+import FutureTab from "./sim/FutureTab";
 import ScenarioSummary from "./sim/ScenarioSummary";
 import { DEFAULT_STOP_FEE } from "@/lib/composite";
 import { useMarket } from "@/lib/engine/load";
 import type { FundMetaLite } from "@/lib/engine/market";
 import { simulate } from "@/lib/engine/simulate";
+import type { DcaPortfolio } from "@/lib/portfolios";
 import type { DcaSpec, LumpSpec } from "@/lib/engine/specs";
 import { validate } from "@/lib/engine/validate";
 import { chgColor, fmt, fmtPct, ymd } from "@/lib/format";
@@ -25,25 +28,37 @@ const money = (v: number, u: string) => `${u}${fmt(v, 0)}`;
 const isTwd = (f: CalcFund) => !f.ccy || f.ccy === "新臺幣";
 const numParam = (v: string | null, d: number) => (v != null && v !== "" && Number.isFinite(Number(v)) ? Number(v) : d);
 
-export default function DcaCalc({ funds, latestAsof }: { funds: CalcFund[]; latestAsof: string }) {
+export default function DcaCalc({ funds, latestAsof, presets = [] }: { funds: CalcFund[]; latestAsof: string; presets?: DcaPortfolio[] }) {
   const sp = useSearchParams();
   const dcaFunds = useMemo(() => funds.filter((f) => (f.kind === "stock" || f.kind === "balanced") && isTwd(f)), [funds]);
   // 停利轉申購基金：非股票型、非可分配收益型、新臺幣、有交割天數（server 已排除 ETF）
   const stopFunds = useMemo(() => funds.filter((f) => f.kind !== "stock" && !f.distributing && isTwd(f) && f.settle_days != null), [funds]);
   const meta = useMemo(() => Object.fromEntries(funds.map((f) => [f.id, f])), [funds]);
 
-  const initial = dcaFunds.find((f) => f.id === sp.get("fund"))?.id ?? dcaFunds.find((f) => f.id === "03")?.id ?? dcaFunds[0].id;
+  // 網址沒指定基金時，以第一組推薦組合為預設
+  const preset = sp.get("fund") ? undefined : presets[0];
+  const initial = dcaFunds.find((f) => f.id === (preset?.fund ?? sp.get("fund")))?.id ?? dcaFunds.find((f) => f.id === "03")?.id ?? dcaFunds[0].id;
   const [form, setForm] = useState<DcaForm>(() => ({
-    fund: initial, amount: numParam(sp.get("amount"), 10000), days: parseDays(sp.get("days"), 31) ?? [1], feePct: numParam(sp.get("fee"), 0),
+    fund: initial, amount: numParam(sp.get("amount"), preset?.amount ?? 10000), days: parseDays(sp.get("days"), 31) ?? preset?.days ?? [1], feePct: numParam(sp.get("fee"), 0),
     double: sp.get("dbl") != null ? { r: numParam(sp.get("dbl"), -10) } : null,
     stop: sp.get("tp") != null
       ? { tp: numParam(sp.get("tp"), 20), to: stopFunds.find((f) => f.id === sp.get("to"))?.id ?? stopFunds[0]?.id ?? "", feePct: numParam(sp.get("tofee"), DEFAULT_STOP_FEE) }
       : null,
   }));
   const { fund: fundId, amount, days, feePct } = form;
-  const [start, setStart] = useState(() => addYears(latestAsof, -(Number(sp.get("years")) || 5)));
+  const [start, setStart] = useState(() => addYears(latestAsof, -(Number(sp.get("years")) || preset?.years || 5)));
   const [end, setEnd] = useState(latestAsof);
   const [showLump, setShowLump] = useState(true);
+
+  const activePreset = presets.find((p) => p.fund === form.fund && p.amount === form.amount && p.days.join() === form.days.join()
+    && !form.double && !form.stop && start === addYears(latestAsof, -p.years) && end === latestAsof);
+  const pickPreset = (id: string) => {
+    const p = presets.find((x) => x.id === id);
+    if (!p) return;
+    setForm({ fund: p.fund, amount: p.amount, days: p.days, feePct: form.feePct, double: null, stop: null });
+    setStart(addYears(latestAsof, -p.years));
+    setEnd(latestAsof);
+  };
 
   const stopTo = form.stop ? form.stop.to : null;
   const { market, error } = useMarket(stopTo ? [fundId, stopTo] : [fundId], meta);
@@ -126,6 +141,7 @@ export default function DcaCalc({ funds, latestAsof }: { funds: CalcFund[]; late
     <div className="flex flex-wrap items-start gap-x-12 gap-y-10">
       <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-5 border-t-2 border-t1 pt-4 lg:sticky lg:top-4">
         <h2 className="serif text-[20px] font-bold">試算條件</h2>
+        <PresetBar items={presets} activeId={activePreset?.id} onPick={pickPreset} />
         <DcaFields value={form} onChange={(p) => setForm((f) => ({ ...f, ...p }))} dcaFunds={dcaFunds} stopFunds={stopFunds} fund={fund}
           afterDays={<PeriodPicker start={start} end={end} onStart={setStart} onEnd={setEnd} firstDate={floor} lastDate={lastDate} defaultEnd={latestAsof} />} />
 
@@ -214,6 +230,8 @@ export default function DcaCalc({ funds, latestAsof }: { funds: CalcFund[]; late
             )}
 
             {market && <ScenarioSummary contracts={evContracts} market={market} funds={funds} latestAsof={latestAsof} />}
+
+            <FutureTab contracts={evContracts} funds={funds} latestAsof={latestAsof} />
 
             <TxnDetails title={`交易明細（${res.txns.length} 筆）`} txns={res.txns} funds={fundNames} cal={market?.cal} />
 

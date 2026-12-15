@@ -52,7 +52,7 @@ export default function FutureMini({ contracts, funds, latestAsof, href }: { con
             也有約 <b style={{ color: DOWN }}>{prob(state.summary.pLoss)}</b> 的情境低於投入本金。
           </p>
           <p className="text-[11px] leading-relaxed text-t2">以歷史報酬隨機重組之模擬，非預測，不代表未來績效，亦不保證最低收益；報酬假設為各基金歷史平均，未計費用及稅負。投資有風險，可能損失本金。</p>
-          <p className="text-[11px] text-t3">扇形＝5%–95% 與 25%–75% 情境，虛線＝累積投入。{state.adequacy.level === "warn" && "共同歷史不足 5 年，極端風險可能被低估。"}</p>
+          <p className="text-[11px] text-t3">扇形＝5%–95% 與 25%–75% 情境，虛線＝累積投入。{state.adequacy.level === "warn" && "共同歷史不足 5 年，極端風險可能被低估。"}{state.adequacy.proxied.length > 0 && `${state.adequacy.proxied.map((x) => x.short).join("、")}成立前的走勢以指數推估。`}</p>
         </>
       )}
       <Link href={href} className="text-sm text-accent">看完整未來情境模擬 →</Link>

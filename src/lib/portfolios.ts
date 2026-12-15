@@ -41,3 +41,9 @@ export function calcHref(p: Portfolio): string {
   }
   return `/calc/mother-child?${toQuery(mcCfg(p), p.years)}`;
 }
+
+/** 試算頁可用的推薦組合（依後台順序）：只留基金都在該頁選單內的 */
+export const dcaPresets = (items: Portfolio[], fundIds: Set<string>): DcaPortfolio[] =>
+  items.filter((p): p is DcaPortfolio => p.type === "dca" && fundIds.has(p.fund));
+export const mcPresets = (items: Portfolio[], originIds: Set<string>, stockIds: Set<string>): McPortfolio[] =>
+  items.filter((p): p is McPortfolio => p.type === "mother-child" && originIds.has(p.origin) && p.targets.every((t) => stockIds.has(t.fund)));
