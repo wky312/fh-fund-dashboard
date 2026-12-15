@@ -7,7 +7,7 @@ import { toLite } from "./parts";
 import { prob, wan } from "./simFormat";
 import { toFundInfo, type FundInfo } from "@/lib/engine/market";
 import type { ContractSpec } from "@/lib/engine/specs";
-import { DOWN, fmt, UP } from "@/lib/format";
+import { DOWN, fmt, fmtPct, UP } from "@/lib/format";
 import { fundsOf } from "@/lib/portfolioPools";
 import type { SimSummary } from "@/lib/sim/aggregate";
 import { DEFAULT_SIM } from "@/lib/sim/job";
@@ -48,7 +48,7 @@ export default function FutureMini({ contracts, funds, latestAsof, href }: { con
           <MiniFan s={state.summary} />
           <p className="text-[12.5px] leading-relaxed text-t2">
             {fmt(state.summary.n, 0)} 個情境中約 <b style={{ color: UP }}>{prob(1 - state.summary.pLoss)}</b> 在 {Y} 年後是賺錢的；
-            一般情況（中位數）資產 <b className="text-t1">{wan(state.summary.final.p50)}</b>，理想情況（較好 1/10）<b className="text-t1">{wan(state.summary.finalP90)}</b>，不理想情況（較差 1/10）<b className="text-t1">{wan(state.summary.finalP10)}</b>（投入 {wan(state.summary.final.invested)}）。
+            一般情況（中位數）資產 <b className="text-t1">{wan(state.summary.final.p50)}</b>{state.summary.irr && `（年化 ${fmtPct(state.summary.irr.p50 * 100, 1)}）`}，理想情況（較好 1/10）<b className="text-t1">{wan(state.summary.finalP90)}</b>，不理想情況（較差 1/10）<b className="text-t1">{wan(state.summary.finalP10)}</b>（投入 {wan(state.summary.final.invested)}）。
             也有約 <b style={{ color: DOWN }}>{prob(state.summary.pLoss)}</b> 的情境低於投入本金。
           </p>
           <p className="text-[11px] leading-relaxed text-t2">以歷史報酬隨機重組之模擬，非預測，不代表未來績效，亦不保證最低收益；報酬假設為各基金歷史平均，未計費用及稅負。投資有風險，可能損失本金。</p>

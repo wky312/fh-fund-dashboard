@@ -202,6 +202,7 @@ function Results({ s, paths, a, settings, dropped }: { s: SimSummary; paths: Pat
         </p>
         <p className="text-[15px] leading-relaxed text-t2 sm:text-[17px]">
           一半的情境資產超過 <b className="num text-t1">{wan(f.p50)}</b>（累積投入 {wan(f.invested)}）
+          {irr && <>，換算年化報酬約 <b className="num" style={{ color: chgColor(irr.p50) }}>{fmtPct(irr.p50 * 100, 1)}</b></>}
           {b.g100 >= 0.05 && <>；約 <b style={{ color: UP }}>{prob(b.g100)}</b> 的情境資產翻倍以上</>}
           。也有約 <b style={{ color: DOWN }}>{prob(s.pLoss)}</b> 的情境低於投入本金。
         </p>
@@ -210,10 +211,12 @@ function Results({ s, paths, a, settings, dropped }: { s: SimSummary; paths: Pat
       <OutcomeBar b={b} />
 
       <div className="grid items-end gap-3 sm:[grid-template-columns:1fr_1.35fr_1fr]">
-        <ScenarioCard label="不理想的情況" hint="較差的 1/10" v={s.finalP10} inv={f.invested} />
-        <ScenarioCard label="一般情況" hint="中位數：一半比這好、一半比這差" v={f.p50} inv={f.invested} main />
-        <ScenarioCard label="理想的情況" hint="較好的 1/10" v={s.finalP90} inv={f.invested} />
+        <ScenarioCard label="不理想的情況" hint="較差的 1/10" v={s.finalP10} inv={f.invested} irr={irr?.p10} />
+        <ScenarioCard label="一般情況" hint="中位數：一半比這好、一半比這差" v={f.p50} inv={f.invested} irr={irr?.p50} main />
+        <ScenarioCard label="理想的情況" hint="較好的 1/10" v={s.finalP90} inv={f.invested} irr={irr?.p90} />
       </div>
+
+      {irr && <p className="-mt-5 text-[11px] leading-relaxed text-t3">年化報酬＝考慮每筆資金投入與領回時點的內部報酬率（IRR），可直接和定存利率、其他投資的年報酬比較。</p>}
 
       <Card title="持有越久，賺錢的機率越高" sub="各時間點（月底）資產＋已領回高於當時累積投入的情境比例">
         <div className="flex flex-col">
@@ -372,13 +375,14 @@ function OutcomeBar({ b }: { b: SimSummary["buckets"] }) {
   );
 }
 
-function ScenarioCard({ label, hint, v, inv, main = false }: { label: string; hint: string; v: number; inv: number; main?: boolean }) {
+function ScenarioCard({ label, hint, v, inv, irr, main = false }: { label: string; hint: string; v: number; inv: number; irr?: number; main?: boolean }) {
   const r = inv > 0 ? (v / inv - 1) * 100 : null;
   return (
     <div className={`flex flex-col gap-1 border-t-2 px-1 pt-2.5 pb-3 ${main ? "order-first border-t1 bg-wash px-4 sm:order-none" : "border-line"}`}>
       <span className={`font-bold ${main ? "text-[14px] text-t1" : "text-[12.5px] text-t2"}`}>{label}</span>
       <span className={`num leading-tight ${main ? "text-[34px]" : "text-[22px]"}`}>{wan(v)}</span>
       {r != null && <span className="text-[13px]" style={{ color: chgColor(r) }}>{r >= 0 ? "賺" : "賠"} <span className="num">{fmt(Math.abs(r), 0)}%</span></span>}
+      {irr != null && <span className="text-[13px] text-t2">年化 <b className={`num ${main ? "text-[18px]" : "text-[15px]"}`} style={{ color: chgColor(irr) }}>{fmtPct(irr * 100, 1)}</b></span>}
       <span className="text-[11px] text-t3">{hint}</span>
     </div>
   );

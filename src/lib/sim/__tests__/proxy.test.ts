@@ -58,3 +58,14 @@ describe("monthly payout summary", () => {
     expect(s.pay).toEqual({ pKeep: 0.5, dates: ["2030-01-02", "2033-05-02"] });
   });
 });
+
+describe("annualised return quantiles", () => {
+  it("orders the three scenario IRRs", () => {
+    const paths = Array.from({ length: 11 }, (_, k) => ({
+      depletedOn: null, wealth: new Float64Array(1), invested: new Float64Array(1), value: new Float64Array(1),
+      finalValue: 0, finalWealth: k, finalInvested: 0, received: 0, irr: k / 100, mdd: 0, mddAt: 0, worstGain: 0, worstPct: 0,
+    }));
+    const irr = aggregate(paths, ["2027-01-31"]).irr!;
+    expect([irr.p10, irr.p50, irr.p90].map((v) => Math.round(v * 1000) / 1000)).toEqual([0.01, 0.05, 0.09]);
+  });
+});

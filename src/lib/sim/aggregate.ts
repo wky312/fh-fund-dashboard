@@ -40,7 +40,7 @@ export type SimSummary = {
   mdd: { p50: number; p90: number };
   /** 過程中最深帳面虧損：金額（元，負數）與相對當時累積投入（%）——中位數與較差 1/10 */
   worst: { amtP50: number; amtP10: number; pctP50: number; pctP10: number };
-  irr: { p5: number; p25: number; p50: number; p75: number; p95: number } | null;
+  irr: { p5: number; p10: number; p25: number; p50: number; p75: number; p90: number; p95: number } | null;
   hist: HistBin[];
   /** 期末資產較差 1/10 的門檻（P10） */
   finalP10: number;
@@ -121,7 +121,7 @@ export function aggregate(paths: PathOut[], months: string[], bins = 24, hasMont
     finalP10: quantile(fs, 0.1),
     finalP90: quantile(fs, 0.9),
     buckets: { loss: share(pLoss, n), g0: share(g0, n), g50: share(g50, n), g100: share(g100, n) },
-    irr: is.length ? { p5: quantile(is, 0.05), p25: quantile(is, 0.25), p50: quantile(is, 0.5), p75: quantile(is, 0.75), p95: quantile(is, 0.95) } : null,
+    irr: is.length ? { p5: quantile(is, 0.05), p10: quantile(is, 0.1), p25: quantile(is, 0.25), p50: quantile(is, 0.5), p75: quantile(is, 0.75), p90: quantile(is, 0.9), p95: quantile(is, 0.95) } : null,
     hist,
     reps: { p10: nearest(quantile(fs, 0.1)), p50: nearest(quantile(fs, 0.5)), p90: nearest(quantile(fs, 0.9)) },
   };
