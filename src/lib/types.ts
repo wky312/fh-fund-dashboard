@@ -16,6 +16,9 @@ export type FundMeta = {
   manager: { name: string }[] | null; url_kind: "fund" | "etf";
   settle_days: number | null; domestic: boolean; tw_eq_bal: boolean; distributing: boolean;
 };
+/** 持股與配置（scripts/fetch_holdings.py，月底資料）；r 為占淨資產 % */
+export type HoldRow = { n: string; r: number; s?: string };
+export type Holdings = { ddate: string; country: HoldRow[]; industry: HoldRow[]; assets: HoldRow[]; top: HoldRow[]; topSum: number | null };
 export type Peer = { asof: string; source: string; n: number; avg: Record<"ytd" | "w1" | "m1" | "m3" | "y1" | "y2", number | null> };
 export type Group = { section: string; label: string; funds: string[]; peer?: Peer };
 export type Scale = { ym: string; scale_twd: number | null; nav_twd: number | null; units: number | null; investors: number | null; buy_twd: number | null; sell_twd: number | null };

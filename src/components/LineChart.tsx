@@ -17,7 +17,22 @@ export type LBand = { from: string; to: string; color?: string };
 /** 兩條線之間的帶狀面積（例如未來情境的 P5–P95 扇形） */
 export type LRibbon = { key: string; lo: (number | null)[]; hi: (number | null)[]; color: string; opacity?: number };
 
-export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toFixed(2), zeroLine = false, refLine, fill = false, areaBase, stacked = false, capTop, capBottom, overlay = [], totalLabel, markers = [], bands = [], ribbons = [], onPick, onUnpick }: {
+/** 對數軸的刻度：在 [exp(lo), exp(hi)] 內取 1、2、5（必要時 1.5、3、7…）的倍數，回傳 ln 座標 */
+function logTicks(lo: number, hi: number): number[] {
+  const a = Math.exp(lo), b = Math.exp(hi);
+  const ladders = [[1, 2, 5], [1, 2, 3, 5, 7], [1, 1.5, 2, 3, 4, 5, 6, 8], [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 9]];
+  let best: number[] = [];
+  for (const ladder of ladders) {
+    const out: number[] = [];
+    for (let e = Math.floor(Math.log10(a)) - 1; e <= Math.ceil(Math.log10(b)); e++) {
+      for (const m of ladder) { const v = m * 10 ** e; if (v >= a && v <= b) out.push(v); }
+    }
+    if (out.length >= 3) { best = out; if (out.length <= 7) break; }
+  }
+  return (best.length ? best : [a, b]).map((v) => Math.log(v));
+}
+
+export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toFixed(2), zeroLine = false, refLine, fill = false, areaBase, stacked = false, capTop, capBottom, overlay = [], totalLabel, markers = [], bands = [], ribbons = [], logY = false, onPick, onUnpick }: {
   x: string[]; series: LSeries[]; height?: number; fmtY?: (v: number) => string; zeroLine?: boolean; refLine?: number;
   fill?: boolean; areaBase?: number; stacked?: boolean; capTop?: number; capBottom?: number;
   /** 疊在堆疊面積上的獨立線（不參與堆疊，例如「投入本金」），納入 Y 軸範圍 */
@@ -30,6 +45,8 @@ export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toF
   bands?: LBand[];
   /** 兩條線之間的帶狀面積，畫在折線之下，納入 Y 軸範圍 */
   ribbons?: LRibbon[];
+  /** 縱軸取對數（等距＝等比例漲跌；數值須為正，非正值不畫）。不可與 zeroLine、stacked 並用 */
+  logY?: boolean;
   /** 點圖（滑鼠點擊或手機輕觸）時回傳最近的 x 索引，例如走勢比較「點兩點算區間報酬」 */
   onPick?: (i: number) => void;
   /** 右鍵（contextmenu）點圖時回傳最近的 x 索引，例如刪掉點錯的 A/B 點；有傳才會攔截瀏覽器右鍵選單 */
@@ -56,20 +73,24 @@ export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toF
         return s;
       }))
     : series.map((s) => s.y);
-  const vals = [...plot, ...overlay.map((o) => o.y), ...ribbons.flatMap((r) => [r.lo, r.hi])].flatMap((y) => y.filter((v): v is number => v != null));
+  const f = (v: number) => (logY ? Math.log(v) : v); // 繪圖座標（對數時為 ln）
+  const finv = (t: number) => (logY ? Math.exp(t) : t);
+  const ok = (v: number | null): v is number => v != null && (!logY || v > 0);
+  const vals = [...plot, ...overlay.map((o) => o.y), ...ribbons.flatMap((r) => [r.lo, r.hi])].flatMap((y) => y.filter(ok).map(f));
   if (n < 2 || !vals.length) return <div className="py-10 text-center text-xs text-t3">資料不足</div>;
   let lo = Math.min(...vals), hiV = Math.max(...vals);
-  if (zeroLine) { lo = Math.min(lo, 0); hiV = Math.max(hiV, 0); }
-  if (refLine != null) { lo = Math.min(lo, refLine); hiV = Math.max(hiV, refLine); }
+  if (zeroLine && !logY) { lo = Math.min(lo, 0); hiV = Math.max(hiV, 0); }
+  if (refLine != null && ok(refLine)) { lo = Math.min(lo, f(refLine)); hiV = Math.max(hiV, f(refLine)); }
   const pad = (hiV - lo || 1) * 0.06; lo = capBottom != null ? capBottom : lo - pad; hiV = capTop != null ? capTop : hiV + pad;
-  const yt = Array.from({ length: 5 }, (_, k) => lo + ((hiV - lo) * k) / 4);
-  const ylabels = yt.map((v) => fmtY(v));
+  const yt = logY ? logTicks(lo, hiV) : Array.from({ length: 5 }, (_, k) => lo + ((hiV - lo) * k) / 4);
+  const ylabels = yt.map((t) => fmtY(finv(t)));
   const L = Math.max(46, Math.max(...ylabels.map((t) => t.length)) * 6.6 + 12); // 左側留白依 Y 軸標籤長度調整
   const sx = (i: number) => L + (i / (n - 1)) * (W - L - R);
-  const sy = (v: number) => T + (1 - (v - lo) / (hiV - lo)) * (height - T - B);
+  const syT = (t: number) => T + (1 - (t - lo) / (hiV - lo)) * (height - T - B);
+  const sy = (v: number) => syT(f(v));
   const path = (y: (number | null)[]) => {
     let d = "", pen = false;
-    y.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${sx(i).toFixed(1)},${sy(v).toFixed(1)}`; pen = true; });
+    y.forEach((v, i) => { if (!ok(v)) { pen = false; return; } d += `${pen ? "L" : "M"}${sx(i).toFixed(1)},${sy(v).toFixed(1)}`; pen = true; });
     return d;
   };
   const base = height - B;
@@ -101,13 +122,14 @@ export default function LineChart({ x, series, height = 300, fmtY = (v) => v.toF
         {yt.map((v, k) => (
           <g key={k}>
             {/* 最下方實線為框，其餘為點線 */}
-            <line x1={L} x2={W - R} y1={sy(v)} y2={sy(v)} style={{ stroke: k === 0 ? AXIS : "var(--line)" }} strokeWidth="1" strokeDasharray={k === 0 ? undefined : "1 3"} />
-            <text x={L - 6} y={sy(v) + 3.5} textAnchor="end" fontSize="10.5" style={{ fill: AXIS }} fontFamily="var(--font-mono)">{ylabels[k]}</text>
+            <line x1={L} x2={W - R} y1={syT(v)} y2={syT(v)} style={{ stroke: k === 0 && !logY ? AXIS : "var(--line)" }} strokeWidth="1" strokeDasharray={k === 0 && !logY ? undefined : "1 3"} />
+            <text x={L - 6} y={syT(v) + 3.5} textAnchor="end" fontSize="10.5" style={{ fill: AXIS }} fontFamily="var(--font-mono)">{ylabels[k]}</text>
           </g>
         ))}
+        {logY && <line x1={L} x2={W - R} y1={base} y2={base} style={{ stroke: AXIS }} strokeWidth="1" />}
         {bd.map((b, k) => <rect key={`b${k}`} x={sx(b.i0)} y={T} width={sx(b.i1) - sx(b.i0)} height={base - T} style={{ fill: b.color ?? "var(--wash)" }} opacity="0.55" />)}
-        {zeroLine && <line x1={L} x2={W - R} y1={sy(0)} y2={sy(0)} style={{ stroke: AXIS }} strokeDasharray="3 3" />}
-        {refLine != null && <line x1={L} x2={W - R} y1={sy(refLine)} y2={sy(refLine)} style={{ stroke: AXIS }} strokeDasharray="3 3" />}
+        {zeroLine && !logY && <line x1={L} x2={W - R} y1={sy(0)} y2={sy(0)} style={{ stroke: AXIS }} strokeDasharray="3 3" />}
+        {refLine != null && ok(refLine) && <line x1={L} x2={W - R} y1={sy(refLine)} y2={sy(refLine)} style={{ stroke: AXIS }} strokeDasharray="3 3" />}
         {xt.map((i) => (
           <text key={i} x={sx(i)} y={height - 6} textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"} fontSize="10.5" style={{ fill: AXIS }} fontFamily="var(--font-mono)">{x[i].slice(0, 7).replace("-", "/")}</text>
         ))}

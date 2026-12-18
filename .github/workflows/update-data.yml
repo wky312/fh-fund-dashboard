@@ -21,6 +21,8 @@ jobs:
       - run: python scripts/update_funds.py --delay 0.5
       - name: Benchmark indices
         run: python scripts/fetch_benchmarks.py
+      - name: Holdings (monthly; skips in one request when unchanged)
+        run: python scripts/fetch_holdings.py
       - name: Commit data
         id: commit
         run: |

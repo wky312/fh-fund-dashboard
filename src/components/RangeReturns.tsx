@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import Bars, { PeerLegend, type BarItem } from "./Bars";
+import Bars, { BarLegend, type BarItem } from "./Bars";
 import Card from "./Card";
 import FundSelect from "./FundSelect";
 import { ColorPick, ExportButtons } from "./ChartTools";
@@ -11,7 +11,7 @@ import { chgColor, fmt, fmtPct } from "@/lib/format";
 import { resolveColor } from "@/lib/exportChart";
 import { seriesUrl } from "@/lib/rangeIds";
 
-export type RR = { id: string; short: string; code: string | null; section: string; group: string; asof: string; ytd: number | null; w1: number | null; m1: number | null; m3: number | null; y1: number | null; y2: number | null; peer: Partial<Record<Period, number | null>> };
+export type RR = { id: string; short: string; code: string | null; section: string; group: string; asof: string; ytd: number | null; w1: number | null; m1: number | null; m3: number | null; y1: number | null; y2: number | null };
 type Period = "w1" | "m1" | "m3" | "ytd" | "y1" | "y2";
 type PK = Period | "custom";
 const PERIODS: { k: PK; label: string }[] = [
@@ -81,7 +81,7 @@ export default function RangeReturns({ rows, sections, latestAsof }: { rows: RR[
     }));
     list.sort((a, b) => (b.v ?? -1e9) - (a.v ?? -1e9));
     return list.map(({ r, v }) => ({
-      id: r.id, label: r.short, sub: r.group, v, peer: period === "custom" ? null : r.peer[period] ?? null,
+      id: r.id, label: r.short, sub: r.group, v,
       checked: sel.includes(r.id), color: colorOf(r.id, sel.indexOf(r.id)),
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -177,7 +177,7 @@ export default function RangeReturns({ rows, sections, latestAsof }: { rows: RR[
             return (
               <>
                 <div ref={chartBox}>
-                  <LineChart height={400} x={overlay.x} series={series} refLine={100} fmtY={(v) => fmt(v, 1)} onPick={onPick} onUnpick={onUnpick}
+                  <LineChart height={400} x={overlay.x} series={series} refLine={100} logY fmtY={(v) => fmt(v, 1)} onPick={onPick} onUnpick={onUnpick}
                     markers={picks.map((d, k) => ({ at: d, label: `${k ? "B" : "A"} ${d.replaceAll("-", "/")}`, color: "var(--accent)" }))}
                     bands={span ? [{ from: span.a, to: span.b }] : []} />
                 </div>
@@ -259,7 +259,7 @@ export default function RangeReturns({ rows, sections, latestAsof }: { rows: RR[
         </Card>
         <div ref={rankBox} className="scroll-mt-4">
         <Card title="報酬排行" sub={period === "custom" ? `${start} → ${end}` : "點基金名稱加入比較（最多 6 檔）"}>
-          {period !== "custom" && <PeerLegend />}
+          {period !== "custom" && <BarLegend />}
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜尋基金名稱 / 代號 / 類型，再勾選加入比較" aria-label="搜尋排行榜基金" className="inp inp-line" />
           {items.length === 0 ? <div className="border-b border-line py-10 text-center text-xs text-t3">沒有符合「{q}」的基金</div> : <Bars items={items} labelW={136} onToggle={toggle} />}
         </Card>

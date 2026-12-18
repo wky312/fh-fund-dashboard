@@ -1,12 +1,13 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import Bars, { PeerLegend } from "@/components/Bars";
+import Bars, { BarLegend } from "@/components/Bars";
+import HoldBars from "@/components/HoldBars";
 import Card, { Section } from "@/components/Card";
 import ContactCta from "@/components/ContactCta";
 import FundCharts from "@/components/FundCharts";
-import { loadAll, loadNav } from "@/lib/data";
-import { chgColor, fmt, fmtPct, md, mn, yi, ymd } from "@/lib/format";
+import { loadAll, loadHoldings, loadNav } from "@/lib/data";
+import { chgColor, fmt, fmtPct, mn, yi, ymd } from "@/lib/format";
 
 export function generateStaticParams() {
   return loadAll().rows.map((r) => ({ id: r.id }));
@@ -38,12 +39,12 @@ async function FundBody({ params }: PageProps<"/funds/[id]">) {
   const meta = all.funds[id];
   const g = all.groups[r.groupIdx];
   const nav = loadNav(id);
+  const hold = loadHoldings(id);
   const m = r.m;
-  const peer = g.peer?.avg;
   const mgr = meta.manager?.map((x) => x.name).filter(Boolean).join("、");
   const ytdPeriods = [
-    { label: "一週", v: m.w1, peer: peer?.w1 }, { label: "一個月", v: m.m1, peer: peer?.m1 }, { label: "三個月", v: m.m3, peer: peer?.m3 },
-    { label: "YTD", v: m.ytd, peer: peer?.ytd }, { label: "一年", v: m.y1, peer: peer?.y1 }, { label: "兩年", v: m.y2, peer: peer?.y2 },
+    { label: "一週", v: m.w1 }, { label: "一個月", v: m.m1 }, { label: "三個月", v: m.m3 },
+    { label: "YTD", v: m.ytd }, { label: "一年", v: m.y1 }, { label: "兩年", v: m.y2 },
   ];
   const years = Object.entries(m.years).sort((a, b) => Number(b[0]) - Number(a[0]));
   const stats: [string, string][] = [
@@ -83,14 +84,31 @@ async function FundBody({ params }: PageProps<"/funds/[id]">) {
       </Section>
 
       <div className="mb-12 grid gap-x-12 gap-y-10 [grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr))]">
-        <Card title="區間報酬" sub={peer ? `同類型平均：${g.label}，${g.peer!.n} 檔，內部快照 ${md(g.peer!.asof)}` : "還原（含息）報酬"}>
-          {peer && <PeerLegend />}
+        <Card title="區間報酬" sub="還原（含息）報酬">
+          <BarLegend />
           <Bars items={ytdPeriods} labelW={56} />
         </Card>
         <Card title="年度報酬" sub="當年度還原報酬">
           {years.length ? <Bars items={years.map(([y, v]) => ({ label: `${y}`, v }))} labelW={56} /> : <span className="text-xs text-t3">成立未滿一個完整年度</span>}
         </Card>
       </div>
+
+      {hold && (
+        <Section title="投資組合">
+          <div className="grid gap-x-12 gap-y-10 [grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))]">
+            {hold.country.length > 0 && <Card title="投資區域" sub={`占基金淨資產 · 截至 ${hold.ddate.replaceAll("-", "/")}`}><HoldBars items={hold.country} labelW={96} /></Card>}
+            {hold.industry.length > 0 && <Card title="產業配置" sub={`占基金淨資產 · 截至 ${hold.ddate.replaceAll("-", "/")}`}><HoldBars items={hold.industry} labelW={96} /></Card>}
+            {hold.assets.length > 0 && <Card title="資產配置" sub={`占基金淨資產 · 截至 ${hold.ddate.replaceAll("-", "/")}`}><HoldBars items={hold.assets} labelW={120} /></Card>}
+            {hold.top.length > 0 && (
+              <Card title={meta.kind === "stock" || meta.kind === "balanced" || r.isEtf && meta.kind !== "bond" ? "前十大持股" : "前十大持有標的"}
+                sub={`合計 ${hold.topSum != null ? `${hold.topSum.toFixed(2)}%` : "—"} · 截至 ${hold.ddate.replaceAll("-", "/")}`}>
+                <HoldBars items={hold.top} labelW={150} />
+              </Card>
+            )}
+          </div>
+          <p className="mt-3 text-[11.5px] text-t3">資料為每月底公布之持股，每月第 10 個營業日左右更新；實際持股以基金公司公告為準。</p>
+        </Section>
+      )}
 
       <Section title="基本資料">
         <div className="grid [grid-template-columns:repeat(auto-fill,minmax(min(50%,220px),1fr))]">

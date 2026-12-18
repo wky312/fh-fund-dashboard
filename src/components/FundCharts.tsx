@@ -45,13 +45,13 @@ export default function FundCharts({ d, n, i }: { d: string[]; n: number[]; i: n
   );
   return (
     <div className="grid gap-x-12 gap-y-10 [grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr))]">
-      <Card title="淨值走勢" sub={adj ? "還原淨值（配息再投入）" : "單位淨值"}
+      <Card title="淨值走勢" sub={`${adj ? "還原淨值（配息再投入）" : "單位淨值"} · 縱軸為對數座標，等距代表相同的漲跌幅`}
         right={<span className="num text-sm" style={{ color: chgColor(view.ret) }}>區間 {fmtPct(view.ret)}</span>}>
         {ranges}
         <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-t2">
           <input type="checkbox" className="sq" checked={adj} onChange={(e) => setAdj(e.target.checked)} /> 還原淨值
         </label>
-        <LineChart height={220} x={view.x} fill series={[{ key: "nav", name: adj ? "還原淨值" : "淨值", color: "var(--t1)", y: adj ? view.adjNav : view.nav }]} />
+        <LineChart height={220} x={view.x} fill logY fmtY={(v) => fmt(v, v >= 100 ? 0 : v >= 10 ? 1 : 2)} series={[{ key: "nav", name: adj ? "還原淨值" : "淨值", color: "var(--t1)", y: adj ? view.adjNav : view.nav }]} />
       </Card>
       <Card title="回檔幅度" sub="自區間內高點起算（還原）· 與左側同區間"
         right={<span className="num text-sm text-t2">目前 {fmt(view.dd.at(-1), 1)}% · 最深 {fmt(Math.min(...view.dd), 1)}%</span>}>

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { makeCalendar } from "./engine/calendar";
 import { makeMarket, toFundInfo, type FundInfo, type Market } from "./engine/market";
-import type { FundsFile, Group, Metrics, NavSeries, Row, Scale } from "./types";
+import type { FundsFile, Group, Holdings, Metrics, NavSeries, Row, Scale } from "./types";
 
 const PUB = path.join(process.cwd(), "public/data");
 const readJson = <T,>(p: string): T => JSON.parse(fs.readFileSync(p, "utf-8")) as T;
@@ -40,6 +40,11 @@ export function loadNavIndex(): NavIndex {
 /** 基準指數日線（scripts/fetch_benchmarks.py 產生，格式同 NavSeries；檔案不存在回 null） */
 export function loadBenchSeries(id: string): NavSeries | null {
   try { return readJson<NavSeries>(path.join(PUB, "bench", `${id}.json`)); } catch { return null; }
+}
+
+/** 前十大持股與區域／產業配置；貨幣型或尚未抓到時回 null */
+export function loadHoldings(id: string): Holdings | null {
+  try { return readJson<Holdings>(path.join(PUB, "holdings", `${id}.json`)); } catch { return null; }
 }
 
 export function loadNav(id: string): NavSeries {
