@@ -17,6 +17,15 @@ import { recoverText } from "@/lib/scenarios/format";
 
 export type Preset = { id: string; name: string; tag: string; p: string };
 
+/** 合約的投資方法簡述：扣款方式與金額 */
+function methodText(c: ContractSpec): string {
+  const days = (d: number[]) => `每月 ${d.join("、")} 日`;
+  if (c.type === "lump") return `單筆投入 ${fmt(c.amount, 0)} 元`;
+  if (c.type === "dca") return `${days(c.days)}扣 ${fmt(c.amount, 0)} 元`;
+  if (c.type === "composite") return `母基金投入 ${fmt(c.initial, 0)} 元，${days(c.days)}轉申購子基金`;
+  return `母基金投入 ${fmt(c.initial, 0)} 元，每月領 ${fmt(c.payAmount, 0)} 元`;
+}
+
 const SHOWN = EVENTS.filter((e) => e.show);
 
 /** 歷史事件分析：總覽（沒有 eventId）與單一事件詳細頁（有 eventId）共用的狀態——組合來自網址 ?p=（自試算帶入）或推薦組合，進場時點來自 ?o= */
@@ -78,10 +87,17 @@ export default function EventsWorkbench({ funds, latestAsof, presets, eventId }:
             ))}
           </div>
           {contracts.length > 0 && (
-            <p className="text-xs leading-relaxed text-t3">
-              {contracts.map((c) => names[c.id]).join("　＋　")}
-              {"　"}<Link href={`/calc/portfolio?p=${p}`} className="text-accent">到組合試算調整 →</Link>
-            </p>
+            <div className="flex flex-col gap-1.5 border-l-2 border-accent pl-3">
+              <span className="text-xs font-bold text-t2">投資方法</span>
+              <ul className="flex flex-col gap-1">
+                {contracts.map((c) => (
+                  <li key={c.id} className="text-[13px] leading-snug text-t1">
+                    {names[c.id]}<span className="num ml-2 text-[11.5px] text-t3">{methodText(c)}</span>
+                  </li>
+                ))}
+              </ul>
+              <Link href={`/calc/portfolio?p=${p}`} className="text-xs text-accent">到組合試算調整 →</Link>
+            </div>
           )}
         </div>
         <EntryChips value={o} onChange={pickO} />
@@ -115,6 +131,27 @@ const HZ = HORIZONS;
 /** 游標指到報酬格時的說明：當時累積投入多少、報酬率、賺（賠）多少 */
 const hzTip = (h: Horizon) => (h.ret == null || h.gain == null || h.invested == null ? `${h.label}：資料尚未到這個期間`
   : `進場後 ${h.label}（${ymd(h.date!)}）\n累積投入 ${fmt(h.invested, 0)} 元\n帳面報酬 ${fmtPct(h.ret, 1)}\n帳面${h.gain >= 0 ? "賺" : "賠"} ${fmt(Math.abs(h.gain), 0)} 元`);
+type Mode = "ret" | "gain" | "inv" | "irr";
+const MODES: { k: Mode; t: string; note: string }[] = [
+  { k: "ret", t: "報酬率", note: "進場後各期間的帳面報酬率（市值＋累計已領回）÷ 累積投入 − 1" },
+  { k: "irr", t: "年化 IRR", note: "進場日到該期間的年化內部報酬率，已考慮每次投入的時間；不滿 1 年不顯示" },
+  { k: "gain", t: "賺賠金額", note: "進場後各期間的帳面賺賠金額（元）" },
+  { k: "inv", t: "累積投入", note: "到該期間為止累積投入的本金（元）；單筆就是一次投入，定期定額會隨時間增加" },
+];
+/** 依顯示模式取出格子的文字與數值（顏色看賺賠，累積投入不上色） */
+function cell(h: Horizon, mode: Mode): { text: string; color?: string } {
+  if (h.ret == null || h.gain == null || h.invested == null) return { text: "—" };
+  if (mode === "ret") return { text: fmtPct(h.ret, 0), color: chgColor(h.ret) };
+  if (mode === "gain") return { text: `${h.gain >= 0 ? "+" : "−"}${fmt(Math.abs(h.gain), 0)}`, color: chgColor(h.gain) };
+  if (mode === "inv") return { text: fmt(h.invested, 0) };
+  return h.irr == null ? { text: "—" } : { text: fmtPct(h.irr, 1), color: chgColor(h.irr) };
+}
+/** 「2004/01/08 回本（4年2個月）」→ 日期與括號分兩行，讓回本欄可以窄一點 */
+function recoverLines(t: string) {
+  const i = t.indexOf("（");
+  if (i < 0) return t;
+  return <>{t.slice(0, i)}<br /><span className="text-t3">{t.slice(i)}</span></>;
+}
 const lossText = (gain: number, inv: number) => `${gain >= 0 ? "+" : "−"}${fmt(Math.abs(gain), 0)} 元／投入 ${fmt(inv, 0)}`;
 
 function missingText(r: EventResult): string {
@@ -125,6 +162,8 @@ function missingText(r: EventResult): string {
 
 function Overview({ results, entryLabel, hrefFor }: { results: EventResult[]; entryLabel: string; hrefFor: (id?: string) => string }) {
   const nOk = results.filter((r) => r.status === "ok").length;
+  const [mode, setMode] = useState<Mode>("ret");
+  const modeNote = MODES.find((x) => x.k === mode)!.note;
   const groups: { title: string; kind: MarketEvent["kind"] }[] = [{ title: "主要事件", kind: "major" }, { title: "次要事件", kind: "minor" }];
   return (
     <div className="flex flex-col gap-6">
@@ -135,6 +174,15 @@ function Overview({ results, entryLabel, hrefFor }: { results: EventResult[]; en
           事件一律全部列出，包含尚未回本與仍在進行中的。點選事件可看完整走勢、各進場時點的比較與逐筆明細。
         </p>
       </div>
+      <div className="flex flex-col gap-1.5 sm:items-end">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 sm:justify-end">
+          <span className="text-xs text-t3">報酬欄位顯示</span>
+          <div className="chip-row">
+            {MODES.map((x) => <button key={x.k} type="button" className="chip" aria-pressed={mode === x.k} onClick={() => setMode(x.k)}>{x.t}</button>)}
+          </div>
+        </div>
+        <p className="text-[11px] leading-relaxed text-t3 sm:text-right">{modeNote}</p>
+      </div>
       {groups.map((g) => {
         const rows = results.filter((r) => r.ev.kind === g.kind);
         if (!rows.length) return null;
@@ -143,14 +191,18 @@ function Overview({ results, entryLabel, hrefFor }: { results: EventResult[]; en
             <h3 className="text-xs font-bold tracking-[.2em] text-accent">{g.title}</h3>
             {/* 桌機：表格 */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="num w-full whitespace-nowrap text-[12.5px]">
+              <table className="num w-full table-fixed text-[11.5px]">
+                <colgroup>
+                  <col className="w-[15%]" /><col className="w-[7.5%]" /><col className="w-[11.5%]" /><col className="w-[11%]" />
+                  {HZ.map((h) => <col key={h.months} />)}
+                </colgroup>
                 <thead>
                   <tr className="border-b border-t1 text-[11px] text-t3">
-                    <th className="sticky left-0 bg-background py-2 pr-3 text-left font-sans font-normal">事件</th>
-                    <th className="px-2 py-2 text-right font-normal">進場日</th>
-                    <th className="px-2 py-2 text-right font-normal">最深虧損</th>
-                    <th className="px-2 py-2 text-left font-normal">回本</th>
-                    {HZ.map((h) => <th key={h.months} className="px-2 py-2 text-right font-normal">{h.label}</th>)}
+                    <th className="py-2 pr-2 text-left font-sans font-normal">事件</th>
+                    <th className="px-1 py-2 text-right font-normal">進場日</th>
+                    <th className="px-1 py-2 text-right font-normal">最深虧損</th>
+                    <th className="px-1 py-2 text-left font-normal">回本</th>
+                    {HZ.map((h) => <th key={h.months} className="px-1 py-2 text-right font-normal">{h.label}</th>)}
                   </tr>
                 </thead>
                 <tbody>
@@ -158,24 +210,25 @@ function Overview({ results, entryLabel, hrefFor }: { results: EventResult[]; en
                     const m = r.metrics;
                     return (
                       <tr key={r.ev.id} className="border-b border-line">
-                        <td className="sticky left-0 bg-background py-2.5 pr-3 font-sans text-[13px]">
+                        <td className="py-2.5 pr-2 font-sans text-[12.5px]">
                           <Link href={hrefFor(r.ev.id)} className="font-medium text-t1 hover:underline">{r.ev.label}</Link>
                           {r.win.ongoing && <span className="ml-1.5 border border-accent px-1 text-[10px] font-bold text-accent">進行中</span>}
                         </td>
-                        <td className="px-2 py-2.5 text-right text-t2">{ymd(r.win.start)}</td>
+                        <td className="whitespace-nowrap px-1 py-2.5 text-right text-t2">{ymd(r.win.start)}</td>
                         {r.status === "ok" && m ? (
                           <>
-                            <td className="px-2 py-2.5 text-right" style={{ color: chgColor(m.worst) }}>
+                            <td className="whitespace-nowrap px-1 py-2.5 text-right" style={{ color: chgColor(m.worst) }}>
                               {fmtPct(m.worst, 1)}
-                              <span className="block text-[10px] text-t3">{lossText(m.worstGain, m.investedAtWorst)}</span>
+                              <span className="block text-[10px] leading-tight text-t3">{m.worstGain >= 0 ? "+" : "−"}{fmt(Math.abs(m.worstGain), 0)} 元<br />投入 {fmt(m.investedAtWorst, 0)}</span>
                             </td>
-                            <td className="px-2 py-2.5 text-left font-sans text-[12px] text-t1">{recoverText({ ongoing: r.win.ongoing, recovered: m.recovered, recoverMonths: m.recoverMonths, recoverDate: m.recoverDate })}</td>
-                            {m.horizons.map((h) => (
-                              <td key={h.months} title={hzTip(h)} className="cursor-help px-2 py-2.5 text-right" style={{ color: chgColor(h.ret), background: heatRet(h.ret) }}>{h.ret == null ? <span className="text-t3">—</span> : fmtPct(h.ret, 0)}</td>
-                            ))}
+                            <td className="px-1 py-2.5 text-left font-sans text-[11.5px] text-t1">{recoverLines(recoverText({ ongoing: r.win.ongoing, recovered: m.recovered, recoverMonths: m.recoverMonths, recoverDate: m.recoverDate }))}</td>
+                            {m.horizons.map((h) => {
+                              const c = cell(h, mode);
+                              return <td key={h.months} title={hzTip(h)} className="cursor-help whitespace-nowrap px-1 py-3.5 text-right" style={{ color: c.color, background: heatRet(h.ret) }}>{c.text === "—" ? <span className="text-t3">—</span> : c.text}</td>;
+                            })}
                           </>
                         ) : (
-                          <td colSpan={2 + HZ.length} className="px-2 py-2.5 text-left font-sans text-[12px] text-t3">{missingText(r)}</td>
+                          <td colSpan={2 + HZ.length} className="px-1 py-2.5 text-left font-sans text-[12px] text-t3">{missingText(r)}</td>
                         )}
                       </tr>
                     );
@@ -201,12 +254,15 @@ function Overview({ results, entryLabel, hrefFor }: { results: EventResult[]; en
                           <span className="text-t2">{recoverText({ ongoing: r.win.ongoing, recovered: m.recovered, recoverMonths: m.recoverMonths, recoverDate: m.recoverDate })}</span>
                         </div>
                         <div className="grid grid-cols-4 gap-px bg-line">
-                          {m.horizons.map((h) => (
-                            <div key={h.months} title={hzTip(h)} className="flex flex-col items-center gap-0.5 bg-background py-1.5" style={{ background: heatRet(h.ret) }}>
-                              <span className="text-[10px] text-t3">{h.label}</span>
-                              <span className="num text-[12px]" style={{ color: chgColor(h.ret) }}>{h.ret == null ? "—" : fmtPct(h.ret, 0)}</span>
-                            </div>
-                          ))}
+                          {m.horizons.map((h) => {
+                            const c = cell(h, mode);
+                            return (
+                              <div key={h.months} title={hzTip(h)} className="flex flex-col items-center gap-0.5 bg-background py-1.5" style={{ background: heatRet(h.ret) }}>
+                                <span className="text-[10px] text-t3">{h.label}</span>
+                                <span className="num text-[11px]" style={{ color: c.color }}>{c.text}</span>
+                              </div>
+                            );
+                          })}
                         </div>
                       </>
                     ) : <span className="text-[12px] leading-relaxed text-t3">{missingText(r)}</span>}
@@ -218,7 +274,7 @@ function Overview({ results, entryLabel, hrefFor }: { results: EventResult[]; en
         );
       })}
       <p className="max-w-3xl text-[11px] leading-relaxed text-t3">
-        欄位「1 個月～10 年」為進場後該期間的帳面報酬（市值＋累計已領回）÷ 累積投入 − 1，超過資料最後一日者顯示「—」；回本＝帳面報酬回到 0 以上的第一天，一路往後找到最新淨值日；最深虧損只計事件自己的期間（進場日到低點後 6 個月）。
+        欄位「1 個月～10 年」預設為進場後該期間的帳面報酬率（市值＋累計已領回）÷ 累積投入 − 1，也可切換成賺賠金額、累積投入或年化 IRR（底色深淺一律依報酬率），超過資料最後一日者顯示「—」；回本＝帳面報酬回到 0 以上的第一天，一路往後找到最新淨值日；最深虧損只計事件自己的期間（進場日到低點後 6 個月）。
         事件的高低點日期取自「高成長基金」的歷史淨值，是近似值。僅使用基金實際存在的歷史淨值，基金成立前的事件不做推算。歷史回測不代表未來績效，也不構成投資建議。
       </p>
     </div>
