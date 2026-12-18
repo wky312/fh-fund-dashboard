@@ -193,7 +193,7 @@ function Overview({ results, entryLabel, hrefFor }: { results: EventResult[]; en
             <div className="hidden overflow-x-auto md:block">
               <table className="num w-full table-fixed text-[11.5px]">
                 <colgroup>
-                  <col className="w-[15%]" /><col className="w-[7.5%]" /><col className="w-[11.5%]" /><col className="w-[11%]" />
+                  <col className="w-[13%]" /><col className="w-[7%]" /><col className="w-[9.5%]" /><col className="w-[9.5%]" />
                   {HZ.map((h) => <col key={h.months} />)}
                 </colgroup>
                 <thead>
@@ -224,7 +224,7 @@ function Overview({ results, entryLabel, hrefFor }: { results: EventResult[]; en
                             <td className="px-1 py-2.5 text-left font-sans text-[11.5px] text-t1">{recoverLines(recoverText({ ongoing: r.win.ongoing, recovered: m.recovered, recoverMonths: m.recoverMonths, recoverDate: m.recoverDate }))}</td>
                             {m.horizons.map((h) => {
                               const c = cell(h, mode);
-                              return <td key={h.months} title={hzTip(h)} className="cursor-help whitespace-nowrap px-1 py-3.5 text-right" style={{ color: c.color, background: heatRet(h.ret) }}>{c.text === "—" ? <span className="text-t3">—</span> : c.text}</td>;
+                              return <td key={h.months} title={hzTip(h)} className={`cursor-help whitespace-nowrap px-0.5 py-3.5 text-right ${mode === "ret" || mode === "irr" ? "text-[12.5px]" : "text-[11.5px]"}`} style={{ color: c.color, background: heatRet(h.ret) }}>{c.text === "—" ? <span className="text-t3">—</span> : c.text}</td>;
                             })}
                           </>
                         ) : (
@@ -259,7 +259,7 @@ function Overview({ results, entryLabel, hrefFor }: { results: EventResult[]; en
                             return (
                               <div key={h.months} title={hzTip(h)} className="flex flex-col items-center gap-0.5 bg-background py-1.5" style={{ background: heatRet(h.ret) }}>
                                 <span className="text-[10px] text-t3">{h.label}</span>
-                                <span className="num text-[11px]" style={{ color: c.color }}>{c.text}</span>
+                                <span className={`num ${mode === "ret" || mode === "irr" ? "text-[12.5px]" : "text-[11.5px]"}`} style={{ color: c.color }}>{c.text}</span>
                               </div>
                             );
                           })}
