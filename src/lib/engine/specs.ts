@@ -62,15 +62,69 @@ const unb64 = (s: string) => {
   return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
 };
 
-/** JSON → base64url，用於網址 `?p=` */
+// ---------------- 精簡編碼（縮短分享網址）----------------
+// 欄位名縮成一個字母、省略預設值（feePct=0、double/stop/tp=null、依序編號的 id）、日期去掉橫線。
+// 解碼時還原成完整結構再走同一套驗證；舊版（欄位全名）網址仍可解。
+const KEY: Record<string, string> = {
+  type: "t", id: "i", label: "l", start: "s", fund: "f", amount: "a", feePct: "e", days: "d", double: "x", stop: "o",
+  origin: "g", initial: "n", mode: "m", switchFeePct: "w", stopFeePct: "q", targets: "T", tp: "p", to: "u",
+  payDay: "D", firstPay: "F", payAmount: "y", multiple: "M",
+};
+const UNKEY = Object.fromEntries(Object.entries(KEY).map(([k, v]) => [v, k]));
+const TYPE: Record<string, string> = { lump: "l", dca: "d", composite: "c", monthly: "m" };
+const UNTYPE = Object.fromEntries(Object.entries(TYPE).map(([k, v]) => [v, k]));
+const ymdShort = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v.replaceAll("-", "") : v);
+const ymdLong = (v: unknown) => (typeof v === "string" && /^\d{8}$/.test(v) ? `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6)}` : v);
+
+/** 物件的欄位名縮寫；預設值（0、null）省略 */
+function shrink(o: unknown, idx?: number): unknown {
+  if (Array.isArray(o)) return o.map((x) => shrink(x));
+  if (!o || typeof o !== "object") return o;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(o as Record<string, unknown>)) {
+    if (v === null || ((k === "feePct" || k === "switchFeePct" || k === "stopFeePct") && v === 0)) continue;
+    if (k === "id" && idx !== undefined && v === `c${idx + 1}`) continue;
+    out[KEY[k] ?? k] = k === "type" ? (TYPE[v as string] ?? v) : k === "start" ? ymdShort(v) : shrink(v);
+  }
+  return out;
+}
+function grow(o: unknown, idx?: number): unknown {
+  if (Array.isArray(o)) return o.map((x) => grow(x));
+  if (!o || typeof o !== "object") return o;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(o as Record<string, unknown>)) {
+    const key = UNKEY[k] ?? k;
+    out[key] = key === "type" ? (UNTYPE[v as string] ?? v) : key === "start" ? ymdLong(v) : grow(v);
+  }
+  if (idx !== undefined) {
+    if (out.id === undefined) out.id = `c${idx + 1}`;
+    if (out.feePct === undefined) out.feePct = 0;
+    if (out.type === "dca") { if (out.double === undefined) out.double = null; if (out.stop === undefined) out.stop = null; }
+    if (out.type === "composite" || out.type === "monthly") {
+      if (out.switchFeePct === undefined) out.switchFeePct = 0;
+      if (out.stopFeePct === undefined) out.stopFeePct = 0;
+      if (Array.isArray(out.targets)) out.targets = out.targets.map((t) => (t && typeof t === "object" && (t as Target).tp === undefined ? { ...(t as object), tp: null } : t));
+    }
+  }
+  return out;
+}
+
+/** JSON → base64url，用於網址 `?p=`（精簡欄位名） */
 export function encodePortfolio(p: PortfolioState): string {
-  return b64(JSON.stringify(p));
+  const o: Record<string, unknown> = { c: p.contracts.map((c, i) => shrink(c, i)) };
+  if (p.end !== undefined) o.E = ymdShort(p.end);
+  if (p.sim) o.S = p.sim;
+  return b64(JSON.stringify(o));
 }
 
 /** 壞字串或結構不符一律回 null，不丟例外 */
 export function decodePortfolio(s: string): PortfolioState | null {
   try {
-    const j = JSON.parse(unb64(s)) as { end?: unknown; contracts?: unknown };
+    let j = JSON.parse(unb64(s)) as { end?: unknown; contracts?: unknown; c?: unknown; E?: unknown; S?: unknown; sim?: unknown };
+    if (j && typeof j === "object" && j.contracts === undefined && Array.isArray(j.c)) {
+      const c = j.c; // 精簡格式 → 還原成完整欄位名，其餘驗證與舊版相同
+      j = { contracts: c.map((x, i) => grow(x, i)), end: j.E === undefined ? undefined : ymdLong(j.E), sim: j.S };
+    }
     if (!j || typeof j !== "object" || !Array.isArray(j.contracts) || !j.contracts.every(isContract)) return null;
     if (j.end !== undefined && !isStr(j.end)) return null;
     const ids = j.contracts.map((c) => c.id);

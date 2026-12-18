@@ -33,4 +33,15 @@ describe("encodePortfolio / decodePortfolio", () => {
   it("id 重複回 null", () => {
     expect(decodePortfolio(encodePortfolio({ contracts: [contracts[0], contracts[0]] }))).toBeNull();
   });
+  it("舊版（完整欄位名）網址仍可解", () => {
+    const legacy = "eyJjb250cmFjdHMiOlt7InR5cGUiOiJkY2EiLCJpZCI6ImMxIiwic3RhcnQiOiIyMDIxLTEyLTE3IiwiZnVuZCI6IjAzIiwiYW1vdW50IjoxMDAwMCwiZGF5cyI6WzFdLCJmZWVQY3QiOjAsImRvdWJsZSI6bnVsbCwic3RvcCI6bnVsbH1dfQ";
+    const dec = decodePortfolio(legacy);
+    expect(dec?.contracts).toEqual([{ type: "dca", id: "c1", start: "2021-12-17", fund: "03", amount: 10000, days: [1], feePct: 0, double: null, stop: null }]);
+  });
+  it("精簡編碼明顯比舊版短，且帶 end／sim 也能還原", () => {
+    const one = { contracts: [contracts[2]].map((c) => ({ ...c, id: "c1", label: undefined })) as ContractSpec[] };
+    expect(encodePortfolio(one).length).toBeLessThan(90);
+    const full = { end: "2026-11-27", contracts, sim: { y: 10 as const, a: "hist" as const } };
+    expect(decodePortfolio(encodePortfolio(full))).toEqual(full);
+  });
 });
